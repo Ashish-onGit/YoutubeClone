@@ -1,0 +1,493 @@
+import { useRef, useState } from "react";
+import {
+  AlertCircle,
+  ArrowLeft,
+  ChevronLeft,
+  ChevronRight,
+  ExternalLink,
+  ListVideo,
+  Play,
+  SearchX,
+  UserRound,
+} from "lucide-react";
+import StatePanel from "./StatePanel.jsx";
+import { formatCount, formatRelativeTime } from "../utils/format.js";
+
+function ShelfVideoCard({ video, onSelect }) {
+  const views = formatCount(video.viewCount);
+  const age = formatRelativeTime(video.publishedAt);
+
+  return (
+    <button
+      type="button"
+      onClick={() => onSelect(video)}
+      className="group flex w-56 shrink-0 flex-col text-left focus:outline-none sm:w-64"
+    >
+      <div className="relative aspect-video w-full overflow-hidden rounded-xl bg-[var(--bg-muted)]">
+        {video.thumbnail ? (
+          <img
+            src={video.thumbnail}
+            alt={video.title}
+            loading="lazy"
+            className="h-full w-full object-cover transition-transform duration-200 group-hover:scale-[1.03]"
+          />
+        ) : (
+          <div className="flex h-full w-full items-center justify-center text-[var(--text-muted)]">
+            <Play className="h-7 w-7" />
+          </div>
+        )}
+        {video.duration && (
+          <span className="absolute bottom-1.5 right-1.5 rounded bg-black/80 px-1.5 py-0.5 text-[11px] font-medium tabular-nums text-white">
+            {video.duration}
+          </span>
+        )}
+      </div>
+
+      <h3 className="mt-2 line-clamp-2 text-sm font-semibold leading-snug text-[var(--text-primary)] group-hover:text-[var(--text-primary)]">
+        {video.title}
+      </h3>
+      {(views || age) && (
+        <p className="mt-1 text-xs text-[var(--text-secondary)]">
+          {[views ? `${views} views` : null, age].filter(Boolean).join(" • ")}
+        </p>
+      )}
+    </button>
+  );
+}
+
+function PlaylistShelf({ shelf, onSelectVideo, onPlayPlaylist }) {
+  const rowRef = useRef(null);
+  const { playlist, videos } = shelf;
+
+  const scrollByAmount = (direction) => {
+    if (!rowRef.current) return;
+    rowRef.current.scrollBy({
+      left: direction * Math.max(rowRef.current.clientWidth * 0.75, 280),
+      behavior: "smooth",
+    });
+  };
+
+  return (
+    <section className="border-b border-[var(--border-subtle)] pb-6">
+      <div className="mb-3 flex flex-wrap items-start justify-between gap-2">
+        <div className="min-w-0 max-w-3xl">
+          <div className="flex flex-wrap items-center gap-3">
+            <button
+              type="button"
+              onClick={() => onPlayPlaylist(playlist)}
+              className="text-left text-lg font-bold tracking-tight text-[var(--text-primary)] transition-opacity hover:opacity-80"
+            >
+              {playlist.title}
+            </button>
+            <button
+              type="button"
+              onClick={() => onPlayPlaylist(playlist)}
+              className="inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold text-[var(--text-primary)] transition-colors hover:bg-[var(--bg-surface-hover)]"
+            >
+              <Play className="h-3.5 w-3.5 fill-current" />
+              <span>Play all</span>
+            </button>
+          </div>
+          {playlist.description && (
+            <p className="mt-1 line-clamp-2 text-xs leading-relaxed text-[var(--text-secondary)]">
+              {playlist.description}
+            </p>
+          )}
+        </div>
+      </div>
+
+      <div className="group/shelf relative">
+        <button
+          type="button"
+          onClick={() => scrollByAmount(-1)}
+          aria-label={`Scroll ${playlist.title} left`}
+          className="absolute -left-3 top-[38%] z-10 hidden h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-primary)] shadow-md transition-opacity hover:bg-[var(--bg-surface-hover)] group-hover/shelf:flex sm:flex"
+        >
+          <ChevronLeft className="h-5 w-5" />
+        </button>
+
+        <div
+          ref={rowRef}
+          className="no-scrollbar flex gap-4 overflow-x-auto pb-1 scroll-smooth"
+        >
+          {videos.map((video) => (
+            <ShelfVideoCard
+              key={`${playlist.id}-${video.id}`}
+              video={video}
+              onSelect={onSelectVideo}
+            />
+          ))}
+        </div>
+
+        <button
+          type="button"
+          onClick={() => scrollByAmount(1)}
+          aria-label={`Scroll ${playlist.title} right`}
+          className="absolute -right-3 top-[38%] z-10 hidden h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-primary)] shadow-md transition-opacity hover:bg-[var(--bg-surface-hover)] group-hover/shelf:flex sm:flex"
+        >
+          <ChevronRight className="h-5 w-5" />
+        </button>
+      </div>
+    </section>
+  );
+}
+
+function ChannelVideoGridCard({ video, onSelect }) {
+  const views = formatCount(video.viewCount);
+  const age = formatRelativeTime(video.publishedAt);
+
+  return (
+    <button
+      type="button"
+      onClick={() => onSelect(video)}
+      className="group flex flex-col text-left focus:outline-none"
+    >
+      <div className="relative aspect-video w-full overflow-hidden rounded-xl bg-[var(--bg-muted)]">
+        {video.thumbnail ? (
+          <img
+            src={video.thumbnail}
+            alt={video.title}
+            loading="lazy"
+            className="h-full w-full object-cover transition-transform duration-200 group-hover:scale-[1.03]"
+          />
+        ) : (
+          <div className="flex h-full w-full items-center justify-center text-[var(--text-muted)]">
+            <Play className="h-8 w-8" />
+          </div>
+        )}
+        {video.duration && (
+          <span className="absolute bottom-1.5 right-1.5 rounded bg-black/80 px-1.5 py-0.5 text-[11px] font-medium tabular-nums text-white">
+            {video.duration}
+          </span>
+        )}
+      </div>
+
+      <h3 className="mt-2.5 line-clamp-2 text-sm font-semibold leading-snug text-[var(--text-primary)]">
+        {video.title}
+      </h3>
+      {(views || age) && (
+        <p className="mt-1 text-xs text-[var(--text-secondary)]">
+          {[views ? `${views} views` : null, age].filter(Boolean).join(" • ")}
+        </p>
+      )}
+    </button>
+  );
+}
+
+function ChannelPlaylistCard({ playlist, onSelect }) {
+  return (
+    <button
+      type="button"
+      onClick={() => onSelect(playlist)}
+      className="group flex flex-col text-left focus:outline-none"
+    >
+      {/* Stacked deck accent matching YouTube playlists */}
+      <div className="mx-2 h-1.5 rounded-t-md bg-[var(--border-strong)]/70" />
+      <div className="relative aspect-video w-full overflow-hidden rounded-xl bg-[var(--bg-muted)]">
+        {playlist.thumbnail ? (
+          <img
+            src={playlist.thumbnail}
+            alt={playlist.title}
+            loading="lazy"
+            className="h-full w-full object-cover transition-transform duration-200 group-hover:scale-[1.03]"
+          />
+        ) : (
+          <div className="flex h-full w-full items-center justify-center text-[var(--text-muted)]">
+            <ListVideo className="h-8 w-8" />
+          </div>
+        )}
+        <span className="absolute bottom-1.5 right-1.5 inline-flex items-center gap-1 rounded bg-black/80 px-1.5 py-0.5 text-[11px] font-medium text-white">
+          <ListVideo className="h-3.5 w-3.5" />
+          <span>
+            {playlist.itemCount != null
+              ? `${playlist.itemCount} ${playlist.itemCount === 1 ? "video" : "videos"}`
+              : "Playlist"}
+          </span>
+        </span>
+      </div>
+
+      <h3 className="mt-2.5 line-clamp-2 text-sm font-semibold leading-snug text-[var(--text-primary)]">
+        {playlist.title}
+      </h3>
+      <p className="mt-1 text-xs font-medium text-[var(--text-secondary)] group-hover:text-[var(--text-primary)]">
+        View full playlist
+      </p>
+    </button>
+  );
+}
+
+function ChannelSkeleton() {
+  return (
+    <div className="space-y-6">
+      <div className="h-36 w-full animate-pulse rounded-2xl bg-[var(--bg-muted)] sm:h-48" />
+      <div className="flex items-center gap-5">
+        <div className="h-24 w-24 shrink-0 animate-pulse rounded-full bg-[var(--bg-muted)] sm:h-36 sm:w-36" />
+        <div className="flex-1 space-y-3">
+          <div className="h-7 w-64 animate-pulse rounded bg-[var(--bg-muted)]" />
+          <div className="h-4 w-48 animate-pulse rounded bg-[var(--bg-muted)]" />
+          <div className="h-4 w-96 max-w-full animate-pulse rounded bg-[var(--bg-muted)]" />
+        </div>
+      </div>
+      <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+        {Array.from({ length: 8 }).map((_, i) => (
+          <div key={i} className="space-y-2">
+            <div className="aspect-video w-full animate-pulse rounded-xl bg-[var(--bg-muted)]" />
+            <div className="h-4 w-5/6 animate-pulse rounded bg-[var(--bg-muted)]" />
+            <div className="h-3 w-1/2 animate-pulse rounded bg-[var(--bg-muted)]" />
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+export default function ChannelView({
+  channel,
+  details,
+  status,
+  error,
+  onBack,
+  onRetry,
+  onSelectVideo,
+  onSelectPlaylist,
+}) {
+  const [activeTab, setActiveTab] = useState("home");
+  const [expandedBio, setExpandedBio] = useState(false);
+
+  const info = details?.channel || channel;
+  const videos = details?.videos || [];
+  const playlists = details?.playlists || [];
+  const shelves = details?.shelves || [];
+
+  const subscriberLabel = formatCount(info.subscriberCount);
+  const videoCountLabel = formatCount(info.videoCount);
+  const channelUrl =
+    info.provider === "youtube"
+      ? `https://www.youtube.com/channel/${encodeURIComponent(info.id)}`
+      : null;
+
+  const tabs = [
+    { id: "home", label: "Home" },
+    { id: "videos", label: "Videos" },
+    { id: "playlists", label: "Playlists" },
+  ];
+
+  const metaParts = [
+    info.handle || null,
+    subscriberLabel ? `${subscriberLabel} subscribers` : null,
+    videoCountLabel ? `${videoCountLabel} videos` : null,
+  ].filter(Boolean);
+
+  return (
+    <section className="mx-auto w-full">
+      <button
+        type="button"
+        onClick={onBack}
+        className="mb-4 inline-flex items-center gap-2 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3.5 py-1.5 text-sm font-medium text-[var(--text-primary)] transition-colors hover:bg-[var(--bg-surface-hover)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]"
+      >
+        <ArrowLeft className="h-4 w-4" />
+        <span>Back to results</span>
+      </button>
+
+      {status === "loading" && !details ? (
+        <ChannelSkeleton />
+      ) : status === "error" && !details ? (
+        <StatePanel
+          icon={AlertCircle}
+          tone="error"
+          title="Unable to load channel"
+          description={error?.message || "Something went wrong loading this channel."}
+          actionLabel="Try again"
+          onAction={onRetry}
+        />
+      ) : (
+        <>
+          {/* Channel Banner */}
+          {info.bannerUrl && (
+            <div className="mb-5 w-full overflow-hidden rounded-2xl bg-[var(--bg-muted)]">
+              <img
+                src={info.bannerUrl}
+                alt={`${info.title} banner`}
+                className="aspect-[6.2/1] max-h-52 min-h-[110px] w-full object-cover"
+              />
+            </div>
+          )}
+
+          {/* Channel Identity Header */}
+          <div className="flex flex-col gap-5 sm:flex-row sm:items-center">
+            {info.thumbnail ? (
+              <img
+                src={info.thumbnail}
+                alt={info.title}
+                className="h-24 w-24 shrink-0 rounded-full border border-[var(--border-subtle)] object-cover sm:h-32 sm:w-32 md:h-36 md:w-36"
+              />
+            ) : (
+              <div className="flex h-24 w-24 shrink-0 items-center justify-center rounded-full border border-[var(--border-subtle)] bg-[var(--bg-muted)] text-[var(--text-muted)] sm:h-32 sm:w-32 md:h-36 md:w-36">
+                <UserRound className="h-12 w-12" />
+              </div>
+            )}
+
+            <div className="min-w-0 flex-1">
+              <h1 className="text-2xl font-bold tracking-tight text-[var(--text-primary)] sm:text-3xl md:text-4xl">
+                {info.title}
+              </h1>
+
+              {metaParts.length > 0 && (
+                <p className="mt-1.5 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-sm text-[var(--text-secondary)]">
+                  {metaParts.map((part, index) => (
+                    <span key={part} className="inline-flex items-center gap-1.5">
+                      {index > 0 && <span aria-hidden="true">•</span>}
+                      <span>{part}</span>
+                    </span>
+                  ))}
+                </p>
+              )}
+
+              {info.description && (
+                <div className="mt-2 max-w-2xl text-sm leading-relaxed text-[var(--text-secondary)]">
+                  <p className={expandedBio ? "whitespace-pre-line" : "line-clamp-1"}>
+                    {info.description}
+                  </p>
+                  {info.description.length > 85 && (
+                    <button
+                      type="button"
+                      onClick={() => setExpandedBio((prev) => !prev)}
+                      className="mt-0.5 text-xs font-semibold text-[var(--text-primary)] hover:underline"
+                    >
+                      {expandedBio ? "Show less" : "...more"}
+                    </button>
+                  )}
+                </div>
+              )}
+
+              {channelUrl && (
+                <div className="mt-3.5">
+                  <a
+                    href={channelUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1.5 rounded-full bg-[var(--text-primary)] px-4 py-2 text-xs font-semibold text-[var(--bg-page)] transition-opacity hover:opacity-90"
+                  >
+                    <span>Open on YouTube</span>
+                    <ExternalLink className="h-3.5 w-3.5" />
+                  </a>
+                </div>
+              )}
+            </div>
+          </div>
+
+          {/* YouTube-style Underline Tabs */}
+          <div
+            className="mt-6 flex items-center gap-6 overflow-x-auto border-b border-[var(--border-subtle)]"
+            role="tablist"
+            aria-label="Channel sections"
+          >
+            {tabs.map((tab) => {
+              const active = activeTab === tab.id;
+              return (
+                <button
+                  key={tab.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={active}
+                  onClick={() => setActiveTab(tab.id)}
+                  className={`relative shrink-0 pb-3 text-sm font-semibold transition-colors focus:outline-none ${
+                    active
+                      ? "text-[var(--text-primary)]"
+                      : "text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+                  }`}
+                >
+                  {tab.label}
+                  {active && (
+                    <span className="absolute inset-x-0 bottom-0 h-[2px] rounded-full bg-[var(--text-primary)]" />
+                  )}
+                </button>
+              );
+            })}
+          </div>
+
+          {/* Tab Content */}
+          <div className="mt-6">
+            {activeTab === "home" && (
+              <div className="space-y-7">
+                {shelves.map((shelf) => (
+                  <PlaylistShelf
+                    key={shelf.playlist.id}
+                    shelf={shelf}
+                    onSelectVideo={onSelectVideo}
+                    onPlayPlaylist={onSelectPlaylist}
+                  />
+                ))}
+
+                {videos.length > 0 && (
+                  <section>
+                    <h2 className="mb-4 text-lg font-bold tracking-tight text-[var(--text-primary)]">
+                      Latest videos
+                    </h2>
+                    <div className="grid grid-cols-1 gap-x-4 gap-y-6 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+                      {videos.map((video) => (
+                        <ChannelVideoGridCard
+                          key={video.id}
+                          video={video}
+                          onSelect={onSelectVideo}
+                        />
+                      ))}
+                    </div>
+                  </section>
+                )}
+
+                {shelves.length === 0 && videos.length === 0 && (
+                  <StatePanel
+                    icon={SearchX}
+                    title="No videos available"
+                    description={`No public videos were returned for ${info.title}.`}
+                  />
+                )}
+              </div>
+            )}
+
+            {activeTab === "videos" && (
+              videos.length > 0 ? (
+                <div className="grid grid-cols-1 gap-x-4 gap-y-6 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+                  {videos.map((video) => (
+                    <ChannelVideoGridCard
+                      key={video.id}
+                      video={video}
+                      onSelect={onSelectVideo}
+                    />
+                  ))}
+                </div>
+              ) : (
+                <StatePanel
+                  icon={SearchX}
+                  title="No videos found"
+                  description={`No public videos were returned for ${info.title}.`}
+                />
+              )
+            )}
+
+            {activeTab === "playlists" && (
+              playlists.length > 0 ? (
+                <div className="grid grid-cols-1 gap-x-4 gap-y-6 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+                  {playlists.map((playlist) => (
+                    <ChannelPlaylistCard
+                      key={playlist.id}
+                      playlist={playlist}
+                      onSelect={onSelectPlaylist}
+                    />
+                  ))}
+                </div>
+              ) : (
+                <StatePanel
+                  icon={ListVideo}
+                  title="No playlists found"
+                  description={`${info.title} does not have any public playlists listed.`}
+                />
+              )
+            )}
+          </div>
+        </>
+      )}
+    </section>
+  );
+}

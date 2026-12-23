@@ -1,20 +1,13 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import {
-  AlertCircle,
-  ArrowLeft,
-  ExternalLink,
-  Search,
-  SearchX,
-  ServerOff,
-  UserRound,
-} from "lucide-react";
+import { AlertCircle, Search, SearchX, ServerOff } from "lucide-react";
 import Header from "./components/Header.jsx";
 import SearchBar from "./components/SearchBar.jsx";
 import VideoCard from "./components/VideoCard.jsx";
 import VideoPlayer from "./components/VideoPlayer.jsx";
+import ChannelView from "./components/ChannelView.jsx";
 import StatePanel from "./components/StatePanel.jsx";
 import {
-  fetchChannelVideos,
+  fetchChannelDetails,
   fetchProviders,
   searchVideos,
 } from "./services/api.js";
@@ -82,7 +75,7 @@ export default function App() {
   const [results, setResults] = useState([]);
   const [selectedVideo, setSelectedVideo] = useState(null);
   const [selectedChannel, setSelectedChannel] = useState(null);
-  const [channelVideos, setChannelVideos] = useState([]);
+  const [channelDetails, setChannelDetails] = useState(null);
   const [channelStatus, setChannelStatus] = useState("idle"); // idle | loading | success | error
   const [channelError, setChannelError] = useState(null);
   const [status, setStatus] = useState("idle"); // idle | loading | success | error
@@ -147,7 +140,7 @@ export default function App() {
     channelAbortRef.current?.abort();
     channelAbortRef.current = null;
     setSelectedChannel(null);
-    setChannelVideos([]);
+    setChannelDetails(null);
     setChannelStatus("idle");
     setChannelError(null);
   };
@@ -236,12 +229,12 @@ export default function App() {
 
     setSelectedVideo(null);
     setSelectedChannel(channel);
-    setChannelVideos([]);
+    setChannelDetails(null);
     setChannelError(null);
     setChannelStatus("loading");
 
     try {
-      const data = await fetchChannelVideos({
+      const data = await fetchChannelDetails({
         provider: channel.provider || activeProvider.id,
         channelId: channel.id,
         signal: controller.signal,
@@ -249,13 +242,13 @@ export default function App() {
 
       if (controller.signal.aborted) return;
 
-      setChannelVideos(data.results);
+      setChannelDetails(data);
       setChannelStatus("success");
     } catch (err) {
       if (err.name === "AbortError" || controller.signal.aborted) return;
 
       setChannelError({
-        message: err.message || "Unable to load videos for this channel.",
+        message: err.message || "Unable to load channel details.",
         code: err.code || "CHANNEL_LOAD_FAILED",
       });
       setChannelStatus("error");
@@ -286,105 +279,6 @@ export default function App() {
     setSelectedVideo(null);
   };
 
-  const renderChannelView = () => {
-    const channelUrl =
-      selectedChannel.provider === "youtube"
-        ? `https://www.youtube.com/channel/${encodeURIComponent(selectedChannel.id)}`
-        : null;
-
-    return (
-      <section className="mx-auto w-full">
-        <button
-          type="button"
-          onClick={resetChannelView}
-          className="mb-4 inline-flex items-center gap-2 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3.5 py-2 text-sm font-medium text-[var(--text-primary)] transition-colors hover:bg-[var(--bg-surface-hover)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]"
-        >
-          <ArrowLeft className="h-4 w-4" />
-          <span>Back to results</span>
-        </button>
-
-        <div className="mb-6 flex flex-col gap-4 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 sm:flex-row sm:items-center sm:justify-between">
-          <div className="flex items-center gap-4">
-            {selectedChannel.thumbnail ? (
-              <img
-                src={selectedChannel.thumbnail}
-                alt={selectedChannel.title}
-                className="h-16 w-16 shrink-0 rounded-full border border-[var(--border-subtle)] object-cover"
-              />
-            ) : (
-              <div className="flex h-16 w-16 shrink-0 items-center justify-center rounded-full border border-[var(--border-subtle)] bg-[var(--bg-muted)] text-[var(--text-muted)]">
-                <UserRound className="h-7 w-7" />
-              </div>
-            )}
-            <div className="min-w-0">
-              <h1 className="text-lg font-semibold text-[var(--text-primary)] sm:text-xl">
-                {selectedChannel.title}
-              </h1>
-              {selectedChannel.description && (
-                <p className="mt-1 line-clamp-2 text-sm text-[var(--text-secondary)]">
-                  {selectedChannel.description}
-                </p>
-              )}
-            </div>
-          </div>
-
-          {channelUrl && (
-            <a
-              href={channelUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-page)] px-3.5 py-2 text-xs font-medium text-[var(--text-primary)] transition-colors hover:bg-[var(--bg-surface-hover)]"
-            >
-              <span>Open on YouTube</span>
-              <ExternalLink className="h-3.5 w-3.5" />
-            </a>
-          )}
-        </div>
-
-        {channelStatus === "loading" && <LoadingGrid />}
-
-        {channelStatus === "error" && channelError && (
-          <StatePanel
-            icon={AlertCircle}
-            tone="error"
-            title="Unable to load channel videos"
-            description={channelError.message}
-            actionLabel="Try again"
-            onAction={() => handleOpenChannel(selectedChannel)}
-          />
-        )}
-
-        {channelStatus === "success" && channelVideos.length === 0 && (
-          <StatePanel
-            icon={SearchX}
-            title="No embeddable videos found"
-            description={`No recent embeddable videos were returned for ${selectedChannel.title}.`}
-          />
-        )}
-
-        {channelStatus === "success" && channelVideos.length > 0 && (
-          <>
-            <p className="mb-4 text-sm text-[var(--text-secondary)]">
-              Latest videos from{" "}
-              <span className="font-medium text-[var(--text-primary)]">
-                {selectedChannel.title}
-              </span>
-            </p>
-            <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-              {channelVideos.map((video) => (
-                <VideoCard
-                  key={`${video.provider}-video-${video.id}`}
-                  video={video}
-                  onSelect={setSelectedVideo}
-                />
-              ))}
-            </div>
-          </>
-        )}
-      </section>
-    );
-  };
-
   const renderContent = () => {
     if (selectedVideo) {
       return (
@@ -401,7 +295,18 @@ export default function App() {
     }
 
     if (selectedChannel) {
-      return renderChannelView();
+      return (
+        <ChannelView
+          channel={selectedChannel}
+          details={channelDetails}
+          status={channelStatus}
+          error={channelError}
+          onBack={resetChannelView}
+          onRetry={() => handleOpenChannel(selectedChannel)}
+          onSelectVideo={setSelectedVideo}
+          onSelectPlaylist={setSelectedVideo}
+        />
+      );
     }
 
     if (!activeProvider?.available) {

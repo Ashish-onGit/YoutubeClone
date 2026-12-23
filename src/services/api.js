@@ -72,7 +72,7 @@ export async function searchVideos({ provider, query, type = "all", signal }) {
   };
 }
 
-export async function fetchChannelVideos({ provider, channelId, signal }) {
+export async function fetchChannelDetails({ provider, channelId, signal }) {
   const params = new URLSearchParams({
     provider,
     id: channelId,
@@ -86,7 +86,7 @@ export async function fetchChannelVideos({ provider, channelId, signal }) {
   } catch (error) {
     if (error.name === "AbortError") throw error;
     throw new ApiError(
-      "Unable to reach the VideoHub server to load channel videos.",
+      "Unable to reach the VideoHub server to load channel details.",
       { code: "NETWORK_ERROR" }
     );
   }
@@ -95,7 +95,7 @@ export async function fetchChannelVideos({ provider, channelId, signal }) {
 
   if (!response.ok || !data?.success) {
     throw new ApiError(
-      data?.error || "Failed to load channel videos.",
+      data?.error || "Failed to load channel details.",
       {
         status: response.status,
         code: data?.code || "CHANNEL_LOAD_FAILED",
@@ -105,6 +105,51 @@ export async function fetchChannelVideos({ provider, channelId, signal }) {
 
   return {
     provider: data.provider,
-    results: Array.isArray(data.results) ? data.results : [],
+    channel: data.channel || null,
+    videos: Array.isArray(data.videos)
+      ? data.videos
+      : Array.isArray(data.results)
+        ? data.results
+        : [],
+    playlists: Array.isArray(data.playlists) ? data.playlists : [],
+    shelves: Array.isArray(data.shelves) ? data.shelves : [],
+  };
+}
+
+export async function fetchPlaylistDetails({ provider, playlistId, signal }) {
+  const params = new URLSearchParams({
+    provider,
+    id: playlistId,
+  });
+
+  let response;
+  try {
+    response = await fetch(`${API_BASE_URL}/playlist?${params.toString()}`, {
+      signal,
+    });
+  } catch (error) {
+    if (error.name === "AbortError") throw error;
+    throw new ApiError(
+      "Unable to reach the VideoHub server to load playlist details.",
+      { code: "NETWORK_ERROR" }
+    );
+  }
+
+  const data = await response.json().catch(() => null);
+
+  if (!response.ok || !data?.success) {
+    throw new ApiError(
+      data?.error || "Failed to load playlist details.",
+      {
+        status: response.status,
+        code: data?.code || "PLAYLIST_LOAD_FAILED",
+      }
+    );
+  }
+
+  return {
+    provider: data.provider,
+    playlist: data.playlist || null,
+    videos: Array.isArray(data.videos) ? data.videos : [],
   };
 }
