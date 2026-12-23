@@ -34,12 +34,21 @@ export async function fetchProviders(signal) {
   return data.providers;
 }
 
-export async function searchVideos({ provider, query, type = "all", signal }) {
+export async function searchVideos({
+  provider,
+  query,
+  type = "all",
+  pageToken = "",
+  signal,
+}) {
   const params = new URLSearchParams({
     provider,
     q: query,
     type,
   });
+  if (pageToken) {
+    params.set("pageToken", pageToken);
+  }
 
   let response;
   try {
@@ -69,6 +78,7 @@ export async function searchVideos({ provider, query, type = "all", signal }) {
   return {
     provider: data.provider,
     results: Array.isArray(data.results) ? data.results : [],
+    nextPageToken: data.nextPageToken || null,
   };
 }
 
@@ -106,13 +116,92 @@ export async function fetchChannelDetails({ provider, channelId, signal }) {
   return {
     provider: data.provider,
     channel: data.channel || null,
+    uploadsPlaylistId: data.uploadsPlaylistId || null,
     videos: Array.isArray(data.videos)
       ? data.videos
       : Array.isArray(data.results)
         ? data.results
         : [],
+    videosNextPageToken: data.videosNextPageToken || null,
     playlists: Array.isArray(data.playlists) ? data.playlists : [],
+    playlistsNextPageToken: data.playlistsNextPageToken || null,
     shelves: Array.isArray(data.shelves) ? data.shelves : [],
+  };
+}
+
+export async function fetchMoreChannelVideos({
+  provider,
+  uploadsPlaylistId,
+  pageToken,
+  signal,
+}) {
+  const params = new URLSearchParams({
+    provider,
+    uploadsPlaylistId,
+    pageToken,
+  });
+
+  let response;
+  try {
+    response = await fetch(
+      `${API_BASE_URL}/channel/videos?${params.toString()}`,
+      { signal }
+    );
+  } catch (error) {
+    if (error.name === "AbortError") throw error;
+    throw new ApiError("Unable to load more videos.", { code: "NETWORK_ERROR" });
+  }
+
+  const data = await response.json().catch(() => null);
+  if (!response.ok || !data?.success) {
+    throw new ApiError(data?.error || "Failed to load more videos.", {
+      status: response.status,
+      code: data?.code || "LOAD_MORE_VIDEOS_FAILED",
+    });
+  }
+
+  return {
+    results: Array.isArray(data.results) ? data.results : [],
+    nextPageToken: data.nextPageToken || null,
+  };
+}
+
+export async function fetchMoreChannelPlaylists({
+  provider,
+  channelId,
+  pageToken,
+  signal,
+}) {
+  const params = new URLSearchParams({
+    provider,
+    id: channelId,
+    pageToken,
+  });
+
+  let response;
+  try {
+    response = await fetch(
+      `${API_BASE_URL}/channel/playlists?${params.toString()}`,
+      { signal }
+    );
+  } catch (error) {
+    if (error.name === "AbortError") throw error;
+    throw new ApiError("Unable to load more playlists.", {
+      code: "NETWORK_ERROR",
+    });
+  }
+
+  const data = await response.json().catch(() => null);
+  if (!response.ok || !data?.success) {
+    throw new ApiError(data?.error || "Failed to load more playlists.", {
+      status: response.status,
+      code: data?.code || "LOAD_MORE_PLAYLISTS_FAILED",
+    });
+  }
+
+  return {
+    results: Array.isArray(data.results) ? data.results : [],
+    nextPageToken: data.nextPageToken || null,
   };
 }
 
@@ -120,6 +209,7 @@ export async function searchChannelVideos({
   provider,
   channelId,
   query,
+  pageToken = "",
   signal,
 }) {
   const params = new URLSearchParams({
@@ -127,6 +217,9 @@ export async function searchChannelVideos({
     id: channelId,
     q: query,
   });
+  if (pageToken) {
+    params.set("pageToken", pageToken);
+  }
 
   let response;
   try {
@@ -157,6 +250,7 @@ export async function searchChannelVideos({
     provider: data.provider,
     query: data.query,
     results: Array.isArray(data.results) ? data.results : [],
+    nextPageToken: data.nextPageToken || null,
   };
 }
 

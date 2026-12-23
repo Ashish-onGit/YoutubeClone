@@ -5,6 +5,7 @@ import SearchBar from "./components/SearchBar.jsx";
 import VideoCard from "./components/VideoCard.jsx";
 import VideoPlayer from "./components/VideoPlayer.jsx";
 import ChannelView from "./components/ChannelView.jsx";
+import LoadMoreButton from "./components/LoadMoreButton.jsx";
 import StatePanel from "./components/StatePanel.jsx";
 import {
   fetchChannelDetails,
@@ -73,6 +74,9 @@ export default function App() {
   const [searchType, setSearchType] = useState("all");
   const [lastQuery, setLastQuery] = useState("");
   const [results, setResults] = useState([]);
+  const [nextPageToken, setNextPageToken] = useState(null);
+  const [isLoadingMore, setIsLoadingMore] = useState(false);
+  const [loadMoreError, setLoadMoreError] = useState(null);
   const [selectedVideo, setSelectedVideo] = useState(null);
   const [isPlayerMinimized, setIsPlayerMinimized] = useState(false);
   const [selectedChannel, setSelectedChannel] = useState(null);
@@ -156,6 +160,9 @@ export default function App() {
 
     setSelectedProviderId(providerId);
     setResults([]);
+    setNextPageToken(null);
+    setIsLoadingMore(false);
+    setLoadMoreError(null);
     setSelectedVideo(null);
     setIsPlayerMinimized(false);
     setLastQuery("");
@@ -179,6 +186,9 @@ export default function App() {
 
     resetChannelView();
     setError(null);
+    setNextPageToken(null);
+    setIsLoadingMore(false);
+    setLoadMoreError(null);
     setLastQuery(query);
     setStatus("loading");
     if (selectedVideo && !isPlayerMinimized) {
@@ -196,11 +206,13 @@ export default function App() {
       if (controller.signal.aborted) return;
 
       setResults(data.results);
+      setNextPageToken(data.nextPageToken || null);
       setStatus("success");
     } catch (err) {
       if (err.name === "AbortError" || controller.signal.aborted) return;
 
       setResults([]);
+      setNextPageToken(null);
       setError({
         message: err.message || "Something went wrong while searching.",
         code: err.code || "SEARCH_FAILED",
@@ -213,6 +225,44 @@ export default function App() {
       if (abortControllerRef.current === controller) {
         abortControllerRef.current = null;
       }
+    }
+  };
+
+  const handleLoadMore = async () => {
+    if (!nextPageToken || isLoadingMore || !lastQuery || !activeProvider?.available) {
+      return;
+    }
+
+    setIsLoadingMore(true);
+    setLoadMoreError(null);
+
+    try {
+      const data = await searchVideos({
+        provider: activeProvider.id,
+        query: lastQuery,
+        type: searchType,
+        pageToken: nextPageToken,
+      });
+
+      setResults((prev) => {
+        const seen = new Set(
+          prev.map((item) => `${item.provider}-${item.type || "video"}-${item.id}`)
+        );
+        const next = [...prev];
+        for (const item of data.results) {
+          const key = `${item.provider}-${item.type || "video"}-${item.id}`;
+          if (!seen.has(key)) {
+            seen.add(key);
+            next.push(item);
+          }
+        }
+        return next;
+      });
+      setNextPageToken(data.nextPageToken || null);
+    } catch (err) {
+      setLoadMoreError(err.message || "Failed to load more results.");
+    } finally {
+      setIsLoadingMore(false);
     }
   };
 
@@ -381,6 +431,15 @@ export default function App() {
               />
             ))}
           </div>
+
+          {nextPageToken && (
+            <LoadMoreButton
+              label="Load more"
+              onClick={handleLoadMore}
+              isLoading={isLoadingMore}
+              error={loadMoreError}
+            />
+          )}
         </section>
       );
     }

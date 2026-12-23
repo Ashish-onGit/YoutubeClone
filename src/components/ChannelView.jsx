@@ -13,8 +13,25 @@ import {
   X,
 } from "lucide-react";
 import StatePanel from "./StatePanel.jsx";
-import { searchChannelVideos } from "../services/api.js";
+import LoadMoreButton from "./LoadMoreButton.jsx";
+import {
+  fetchMoreChannelPlaylists,
+  fetchMoreChannelVideos,
+  searchChannelVideos,
+} from "../services/api.js";
 import { formatCount, formatRelativeTime } from "../utils/format.js";
+
+const mergeUniqueById = (existing, incoming) => {
+  const seen = new Set(existing.map((item) => item.id));
+  const merged = [...existing];
+  for (const item of incoming) {
+    if (!seen.has(item.id)) {
+      seen.add(item.id);
+      merged.push(item);
+    }
+  }
+  return merged;
+};
 
 function ShelfVideoCard({ video, onSelect }) {
   const views = formatCount(video.viewCount);
@@ -262,30 +279,65 @@ export default function ChannelView({
   const [channelQuery, setChannelQuery] = useState("");
   const [submittedQuery, setSubmittedQuery] = useState("");
   const [searchResults, setSearchResults] = useState([]);
+  const [searchNextPageToken, setSearchNextPageToken] = useState(null);
+  const [searchLoadingMore, setSearchLoadingMore] = useState(false);
+  const [searchLoadMoreError, setSearchLoadMoreError] = useState(null);
   const [searchStatus, setSearchStatus] = useState("idle"); // idle | loading | success | error
   const [searchError, setSearchError] = useState(null);
 
+  // Pagination state for channel videos & playlists
+  const [videos, setVideos] = useState([]);
+  const [videosNextPageToken, setVideosNextPageToken] = useState(null);
+  const [videosLoadingMore, setVideosLoadingMore] = useState(false);
+  const [videosLoadMoreError, setVideosLoadMoreError] = useState(null);
+
+  const [playlists, setPlaylists] = useState([]);
+  const [playlistsNextPageToken, setPlaylistsNextPageToken] = useState(null);
+  const [playlistsLoadingMore, setPlaylistsLoadingMore] = useState(false);
+  const [playlistsLoadMoreError, setPlaylistsLoadMoreError] = useState(null);
+
   const searchInputRef = useRef(null);
   const searchAbortRef = useRef(null);
+  const loadMoreAbortRef = useRef(null);
 
   const info = details?.channel || channel;
+
+  // Sync paginated lists when channel details arrive
+  useEffect(() => {
+    setVideos(details?.videos || []);
+    setVideosNextPageToken(details?.videosNextPageToken || null);
+    setVideosLoadingMore(false);
+    setVideosLoadMoreError(null);
+
+    setPlaylists(details?.playlists || []);
+    setPlaylistsNextPageToken(details?.playlistsNextPageToken || null);
+    setPlaylistsLoadingMore(false);
+    setPlaylistsLoadMoreError(null);
+  }, [details]);
 
   // Reset in-channel search when switching to a different channel
   useEffect(() => {
     searchAbortRef.current?.abort();
+    loadMoreAbortRef.current?.abort();
     setActiveTab("home");
     setExpandedBio(false);
     setIsSearchOpen(false);
     setChannelQuery("");
     setSubmittedQuery("");
     setSearchResults([]);
+    setSearchNextPageToken(null);
+    setSearchLoadingMore(false);
+    setSearchLoadMoreError(null);
     setSearchStatus("idle");
     setSearchError(null);
   }, [channel.id]);
 
-  // Cancel in-flight search on unmount
+  // Cancel in-flight requests on unmount
   useEffect(() => {
-    return () => searchAbortRef.current?.abort();
+    return () => {
+      searchAbortRef.current?.abort();
+      loadMoreAbortRef.current?.abort();
+    };
   }, []);
 
   // Auto-focus inline search input when opened
@@ -306,6 +358,9 @@ export default function ChannelView({
     setSubmittedQuery(query);
     setActiveTab("search");
     setSearchError(null);
+    setSearchNextPageToken(null);
+    setSearchLoadingMore(false);
+    setSearchLoadMoreError(null);
     setSearchStatus("loading");
 
     try {
@@ -319,17 +374,110 @@ export default function ChannelView({
       if (controller.signal.aborted) return;
 
       setSearchResults(data.results);
+      setSearchNextPageToken(data.nextPageToken || null);
       setSearchStatus("success");
     } catch (err) {
       if (err.name === "AbortError" || controller.signal.aborted) return;
 
       setSearchResults([]);
+      setSearchNextPageToken(null);
       setSearchError(err.message || "Unable to search this channel.");
       setSearchStatus("error");
     } finally {
       if (searchAbortRef.current === controller) {
         searchAbortRef.current = null;
       }
+    }
+  };
+
+  const handleLoadMoreSearchResults = async () => {
+    if (!searchNextPageToken || searchLoadingMore || !submittedQuery) return;
+    setSearchLoadingMore(true);
+    setSearchLoadMoreError(null);
+
+    try {
+      const data = await searchChannelVideos({
+        provider: info.provider || "youtube",
+        channelId: info.id,
+        query: submittedQuery,
+        pageToken: searchNextPageToken,
+      });
+      setSearchResults((prev) => mergeUniqueById(prev, data.results));
+      setSearchNextPageToken(data.nextPageToken || null);
+    } catch (err) {
+      setSearchLoadMoreError(err.message || "Failed to load more videos.");
+    } finally {
+      setSearchLoadingMore(false);
+    }
+  };
+
+  const handleLoadMoreVideos = async () => {
+    if (
+      !videosNextPageToken ||
+      !details?.uploadsPlaylistId ||
+      videosLoadingMore
+    ) {
+      return;
+    }
+
+    loadMoreAbortRef.current?.abort();
+    const controller = new AbortController();
+    loadMoreAbortRef.current = controller;
+
+    setVideosLoadingMore(true);
+    setVideosLoadMoreError(null);
+
+    try {
+      const data = await fetchMoreChannelVideos({
+        provider: info.provider || "youtube",
+        uploadsPlaylistId: details.uploadsPlaylistId,
+        pageToken: videosNextPageToken,
+        signal: controller.signal,
+      });
+      if (controller.signal.aborted) return;
+
+      setVideos((prev) => mergeUniqueById(prev, data.results));
+      setVideosNextPageToken(data.nextPageToken || null);
+    } catch (err) {
+      if (err.name === "AbortError" || controller.signal.aborted) return;
+      setVideosLoadMoreError(err.message || "Failed to load more videos.");
+    } finally {
+      if (loadMoreAbortRef.current === controller) {
+        loadMoreAbortRef.current = null;
+      }
+      setVideosLoadingMore(false);
+    }
+  };
+
+  const handleLoadMorePlaylists = async () => {
+    if (!playlistsNextPageToken || playlistsLoadingMore) return;
+
+    loadMoreAbortRef.current?.abort();
+    const controller = new AbortController();
+    loadMoreAbortRef.current = controller;
+
+    setPlaylistsLoadingMore(true);
+    setPlaylistsLoadMoreError(null);
+
+    try {
+      const data = await fetchMoreChannelPlaylists({
+        provider: info.provider || "youtube",
+        channelId: info.id,
+        pageToken: playlistsNextPageToken,
+        signal: controller.signal,
+      });
+      if (controller.signal.aborted) return;
+
+      setPlaylists((prev) => mergeUniqueById(prev, data.results));
+      setPlaylistsNextPageToken(data.nextPageToken || null);
+    } catch (err) {
+      if (err.name === "AbortError" || controller.signal.aborted) return;
+      setPlaylistsLoadMoreError(err.message || "Failed to load more playlists.");
+    } finally {
+      if (loadMoreAbortRef.current === controller) {
+        loadMoreAbortRef.current = null;
+      }
+      setPlaylistsLoadingMore(false);
     }
   };
 
@@ -343,6 +491,9 @@ export default function ChannelView({
     setChannelQuery("");
     setSubmittedQuery("");
     setSearchResults([]);
+    setSearchNextPageToken(null);
+    setSearchLoadingMore(false);
+    setSearchLoadMoreError(null);
     setSearchStatus("idle");
     setSearchError(null);
     setIsSearchOpen(false);
@@ -361,8 +512,6 @@ export default function ChannelView({
     }
   };
 
-  const videos = details?.videos || [];
-  const playlists = details?.playlists || [];
   const shelves = details?.shelves || [];
 
   const subscriberLabel = formatCount(info.subscriberCount);
@@ -589,6 +738,14 @@ export default function ChannelView({
                         />
                       ))}
                     </div>
+                    {videosNextPageToken && (
+                      <LoadMoreButton
+                        label="Load more videos"
+                        onClick={handleLoadMoreVideos}
+                        isLoading={videosLoadingMore}
+                        error={videosLoadMoreError}
+                      />
+                    )}
                   </section>
                 )}
 
@@ -604,15 +761,25 @@ export default function ChannelView({
 
             {activeTab === "videos" && (
               videos.length > 0 ? (
-                <div className="grid grid-cols-1 gap-x-4 gap-y-6 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-                  {videos.map((video) => (
-                    <ChannelVideoGridCard
-                      key={video.id}
-                      video={video}
-                      onSelect={onSelectVideo}
+                <>
+                  <div className="grid grid-cols-1 gap-x-4 gap-y-6 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+                    {videos.map((video) => (
+                      <ChannelVideoGridCard
+                        key={video.id}
+                        video={video}
+                        onSelect={onSelectVideo}
+                      />
+                    ))}
+                  </div>
+                  {videosNextPageToken && (
+                    <LoadMoreButton
+                      label="Load more videos"
+                      onClick={handleLoadMoreVideos}
+                      isLoading={videosLoadingMore}
+                      error={videosLoadMoreError}
                     />
-                  ))}
-                </div>
+                  )}
+                </>
               ) : (
                 <StatePanel
                   icon={SearchX}
@@ -624,15 +791,25 @@ export default function ChannelView({
 
             {activeTab === "playlists" && (
               playlists.length > 0 ? (
-                <div className="grid grid-cols-1 gap-x-4 gap-y-6 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-                  {playlists.map((playlist) => (
-                    <ChannelPlaylistCard
-                      key={playlist.id}
-                      playlist={playlist}
-                      onSelect={onSelectPlaylist}
+                <>
+                  <div className="grid grid-cols-1 gap-x-4 gap-y-6 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+                    {playlists.map((playlist) => (
+                      <ChannelPlaylistCard
+                        key={playlist.id}
+                        playlist={playlist}
+                        onSelect={onSelectPlaylist}
+                      />
+                    ))}
+                  </div>
+                  {playlistsNextPageToken && (
+                    <LoadMoreButton
+                      label="Load more playlists"
+                      onClick={handleLoadMorePlaylists}
+                      isLoading={playlistsLoadingMore}
+                      error={playlistsLoadMoreError}
                     />
-                  ))}
-                </div>
+                  )}
+                </>
               ) : (
                 <StatePanel
                   icon={ListVideo}
@@ -704,6 +881,14 @@ export default function ChannelView({
                       />
                     ))}
                   </div>
+                  {searchNextPageToken && (
+                    <LoadMoreButton
+                      label="Load more results"
+                      onClick={handleLoadMoreSearchResults}
+                      isLoading={searchLoadingMore}
+                      error={searchLoadMoreError}
+                    />
+                  )}
                 </div>
               )
             )}
