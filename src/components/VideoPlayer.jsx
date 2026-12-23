@@ -1,14 +1,24 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   AlertCircle,
   ArrowLeft,
   ExternalLink,
+  GripHorizontal,
   ListVideo,
   Loader2,
+  Maximize2,
+  PictureInPicture2,
   Play,
+  X,
 } from "lucide-react";
 import { fetchPlaylistDetails } from "../services/api.js";
 import { formatCount, formatRelativeTime } from "../utils/format.js";
+
+const MINI_HEADER_HEIGHT = 36;
+const MINI_MIN_WIDTH = 240;
+const MINI_MAX_WIDTH = 760;
+const MINI_DEFAULT_WIDTH = 360;
+const VIEWPORT_MARGIN = 12;
 
 const getExternalUrl = (item) => {
   if (item.provider !== "youtube") return null;
@@ -18,15 +28,58 @@ const getExternalUrl = (item) => {
   return `https://www.youtube.com/watch?v=${encodeURIComponent(item.id)}`;
 };
 
+const clampWidth = (width) => {
+  if (typeof window === "undefined") return MINI_DEFAULT_WIDTH;
+  const maxAllowed = Math.max(
+    MINI_MIN_WIDTH,
+    Math.min(MINI_MAX_WIDTH, window.innerWidth - VIEWPORT_MARGIN * 2)
+  );
+  return Math.min(Math.max(width, MINI_MIN_WIDTH), maxAllowed);
+};
+
+const clampPosition = (pos, width) => {
+  if (typeof window === "undefined") return pos;
+  const height = Math.round((width * 9) / 16) + MINI_HEADER_HEIGHT;
+  const maxX = Math.max(VIEWPORT_MARGIN, window.innerWidth - width - VIEWPORT_MARGIN);
+  const maxY = Math.max(VIEWPORT_MARGIN, window.innerHeight - height - VIEWPORT_MARGIN);
+  return {
+    x: Math.min(Math.max(pos.x, VIEWPORT_MARGIN), maxX),
+    y: Math.min(Math.max(pos.y, VIEWPORT_MARGIN), maxY),
+  };
+};
+
+const getDefaultPosition = (width) => {
+  if (typeof window === "undefined") return { x: 20, y: 20 };
+  const height = Math.round((width * 9) / 16) + MINI_HEADER_HEIGHT;
+  return clampPosition(
+    {
+      x: window.innerWidth - width - 20,
+      y: window.innerHeight - height - 20,
+    },
+    width
+  );
+};
+
 export default function VideoPlayer({
   video,
-  onBack,
+  isMinimized,
+  onToggleMinimize,
+  onClose,
   backLabel = "Back to results",
 }) {
   const isPlaylist = video.type === "playlist";
   const [playlistData, setPlaylistData] = useState(null);
   const [playlistLoading, setPlaylistLoading] = useState(false);
   const [activeIndex, setActiveIndex] = useState(0);
+
+  // Floating mini-player size & position
+  const [miniWidth, setMiniWidth] = useState(() => clampWidth(MINI_DEFAULT_WIDTH));
+  const [miniPos, setMiniPos] = useState(() =>
+    getDefaultPosition(clampWidth(MINI_DEFAULT_WIDTH))
+  );
+  const [interaction, setInteraction] = useState(null); // null | "drag" | "resize-br" | "resize-tl"
+
+  const dragStateRef = useRef(null);
 
   useEffect(() => {
     setActiveIndex(0);
@@ -62,6 +115,102 @@ export default function VideoPlayer({
     return () => controller.abort();
   }, [isPlaylist, video.id, video.provider]);
 
+  // Keep mini-player within viewport when browser window resizes
+  useEffect(() => {
+    const handleWindowResize = () => {
+      setMiniWidth((prevWidth) => {
+        const nextWidth = clampWidth(prevWidth);
+        setMiniPos((prevPos) => clampPosition(prevPos, nextWidth));
+        return nextWidth;
+      });
+    };
+
+    window.addEventListener("resize", handleWindowResize);
+    return () => window.removeEventListener("resize", handleWindowResize);
+  }, []);
+
+  // Re-clamp position whenever entering minimized mode
+  useEffect(() => {
+    if (isMinimized) {
+      setMiniWidth((prevWidth) => {
+        const nextWidth = clampWidth(prevWidth);
+        setMiniPos((prevPos) => clampPosition(prevPos, nextWidth));
+        return nextWidth;
+      });
+    }
+  }, [isMinimized]);
+
+  const handlePointerMove = useCallback((event) => {
+    const state = dragStateRef.current;
+    if (!state) return;
+
+    const dx = event.clientX - state.startX;
+    const dy = event.clientY - state.startY;
+
+    if (state.mode === "drag") {
+      setMiniPos(
+        clampPosition({ x: state.originX + dx, y: state.originY + dy }, state.originWidth)
+      );
+      return;
+    }
+
+    if (state.mode === "resize-br") {
+      const nextWidth = clampWidth(state.originWidth + dx);
+      setMiniWidth(nextWidth);
+      setMiniPos((prev) => clampPosition(prev, nextWidth));
+      return;
+    }
+
+    if (state.mode === "resize-tl") {
+      const nextWidth = clampWidth(state.originWidth - dx);
+      const widthDelta = nextWidth - state.originWidth;
+      const heightDelta = Math.round((widthDelta * 9) / 16);
+      setMiniWidth(nextWidth);
+      setMiniPos(
+        clampPosition(
+          { x: state.originX - widthDelta, y: state.originY - heightDelta },
+          nextWidth
+        )
+      );
+    }
+  }, []);
+
+  const stopInteraction = useCallback(() => {
+    dragStateRef.current = null;
+    setInteraction(null);
+    window.removeEventListener("pointermove", handlePointerMove);
+    window.removeEventListener("pointerup", stopInteraction);
+    window.removeEventListener("pointercancel", stopInteraction);
+  }, [handlePointerMove]);
+
+  useEffect(() => {
+    return () => {
+      window.removeEventListener("pointermove", handlePointerMove);
+      window.removeEventListener("pointerup", stopInteraction);
+      window.removeEventListener("pointercancel", stopInteraction);
+    };
+  }, [handlePointerMove, stopInteraction]);
+
+  const startInteraction = (mode, event) => {
+    if (event.button !== undefined && event.button !== 0) return;
+    event.preventDefault();
+    event.stopPropagation();
+
+    dragStateRef.current = {
+      mode,
+      startX: event.clientX,
+      startY: event.clientY,
+      originX: miniPos.x,
+      originY: miniPos.y,
+      originWidth: miniWidth,
+    };
+    setInteraction(mode);
+
+    window.addEventListener("pointermove", handlePointerMove);
+    window.addEventListener("pointerup", stopInteraction);
+    window.addEventListener("pointercancel", stopInteraction);
+  };
+
   const queue = playlistData?.videos || [];
   const activeTrack = isPlaylist && queue[activeIndex] ? queue[activeIndex] : null;
 
@@ -86,33 +235,112 @@ export default function VideoPlayer({
     playlistData?.playlist?.channelName || video.channelName;
 
   return (
-    <section className={`mx-auto w-full ${isPlaylist ? "max-w-7xl" : "max-w-5xl"}`}>
-      <button
-        type="button"
-        onClick={onBack}
-        className="mb-4 inline-flex items-center gap-2 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3.5 py-1.5 text-sm font-medium text-[var(--text-primary)] transition-colors hover:bg-[var(--bg-surface-hover)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]"
-      >
-        <ArrowLeft className="h-4 w-4" />
-        <span>{backLabel}</span>
-      </button>
+    <section
+      className={
+        isMinimized
+          ? "fixed z-50 overflow-hidden rounded-xl border border-[var(--border-strong)] bg-[var(--bg-surface)] shadow-2xl"
+          : `mx-auto w-full ${isPlaylist ? "max-w-7xl" : "max-w-5xl"}`
+      }
+      style={
+        isMinimized
+          ? {
+              left: `${miniPos.x}px`,
+              top: `${miniPos.y}px`,
+              width: `${miniWidth}px`,
+            }
+          : undefined
+      }
+      aria-label={isMinimized ? "Minimized video player" : "Video player"}
+    >
+      {/* Full Player Toolbar */}
+      {!isMinimized && (
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+          <button
+            type="button"
+            onClick={onClose}
+            className="inline-flex items-center gap-2 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3.5 py-1.5 text-sm font-medium text-[var(--text-primary)] transition-colors hover:bg-[var(--bg-surface-hover)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]"
+          >
+            <ArrowLeft className="h-4 w-4" />
+            <span>{backLabel}</span>
+          </button>
 
+          <button
+            type="button"
+            onClick={onToggleMinimize}
+            className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3.5 py-1.5 text-sm font-medium text-[var(--text-primary)] transition-colors hover:bg-[var(--bg-surface-hover)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]"
+            title="Minimize to floating player"
+          >
+            <PictureInPicture2 className="h-4 w-4" />
+            <span>Mini player</span>
+          </button>
+        </div>
+      )}
+
+      {/* Mini Player Drag Header */}
+      {isMinimized && (
+        <div
+          onPointerDown={(event) => startInteraction("drag", event)}
+          className="flex h-9 select-none touch-none items-center justify-between gap-2 border-b border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2.5 text-[var(--text-primary)] cursor-grab active:cursor-grabbing"
+          title="Drag to move"
+        >
+          <div className="flex min-w-0 flex-1 items-center gap-1.5">
+            <GripHorizontal className="h-4 w-4 shrink-0 text-[var(--text-muted)]" />
+            <span className="truncate text-xs font-medium">
+              {displayItem.title}
+            </span>
+          </div>
+
+          <div
+            className="flex shrink-0 items-center gap-1"
+            onPointerDown={(event) => event.stopPropagation()}
+          >
+            <button
+              type="button"
+              onClick={onToggleMinimize}
+              className="flex h-6 w-6 items-center justify-center rounded-md text-[var(--text-secondary)] transition-colors hover:bg-[var(--bg-surface-hover)] hover:text-[var(--text-primary)]"
+              aria-label="Expand player"
+              title="Expand player"
+            >
+              <Maximize2 className="h-3.5 w-3.5" />
+            </button>
+            <button
+              type="button"
+              onClick={onClose}
+              className="flex h-6 w-6 items-center justify-center rounded-md text-[var(--text-secondary)] transition-colors hover:bg-[var(--bg-surface-hover)] hover:text-[var(--text-primary)]"
+              aria-label="Close player"
+              title="Close player"
+            >
+              <X className="h-3.5 w-3.5" />
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* Player Grid — single stable iframe mount prevents reload on minimize/expand */}
       <div
         className={
-          isPlaylist
+          !isMinimized && isPlaylist
             ? "grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1fr)_360px]"
             : ""
         }
       >
-        {/* Main Player Column */}
         <div className="min-w-0">
-          <div className="overflow-hidden rounded-xl border border-[var(--border-subtle)] bg-black">
+          <div
+            className={
+              isMinimized
+                ? "relative bg-black"
+                : "relative overflow-hidden rounded-xl border border-[var(--border-subtle)] bg-black"
+            }
+          >
             <div className="relative aspect-video w-full">
               {embedUrl ? (
                 <iframe
                   key={embedUrl}
                   src={embedUrl}
                   title={displayItem.title}
-                  className="absolute inset-0 h-full w-full"
+                  className={`absolute inset-0 h-full w-full ${
+                    interaction ? "pointer-events-none" : ""
+                  }`}
                   allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
                   referrerPolicy="strict-origin-when-cross-origin"
                   allowFullScreen
@@ -126,63 +354,70 @@ export default function VideoPlayer({
                   </p>
                 </div>
               )}
-            </div>
-          </div>
 
-          <div className="mt-4 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5">
-            <div className="flex flex-wrap items-start justify-between gap-3">
-              <div className="min-w-0 flex-1">
-                {isPlaylist && (
-                  <span className="mb-2 inline-flex items-center gap-1 rounded-md bg-[var(--bg-muted)] px-2 py-0.5 text-xs font-medium text-[var(--text-secondary)]">
-                    <ListVideo className="h-3.5 w-3.5" />
-                    <span>Playlist</span>
-                  </span>
-                )}
-                <h1 className="text-lg font-semibold leading-snug text-[var(--text-primary)] sm:text-xl">
-                  {displayItem.title}
-                </h1>
-                <p className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-sm text-[var(--text-secondary)]">
-                  <span className="font-medium text-[var(--text-primary)]">
-                    {displayItem.channelName}
-                  </span>
-                  {views && (
-                    <>
-                      <span aria-hidden="true">•</span>
-                      <span>{views} views</span>
-                    </>
-                  )}
-                  {published && (
-                    <>
-                      <span aria-hidden="true">•</span>
-                      <span>{published}</span>
-                    </>
-                  )}
-                </p>
-              </div>
-
-              {externalUrl && (
-                <a
-                  href={externalUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-page)] px-3.5 py-1.5 text-xs font-medium text-[var(--text-primary)] transition-colors hover:bg-[var(--bg-surface-hover)]"
-                >
-                  <span>Open on YouTube</span>
-                  <ExternalLink className="h-3.5 w-3.5" />
-                </a>
+              {/* Prevent iframe from swallowing pointer events while dragging or resizing */}
+              {interaction && (
+                <div className="absolute inset-0 z-20 cursor-grabbing bg-transparent" />
               )}
             </div>
-
-            {displayItem.description && (
-              <p className="mt-3 whitespace-pre-line border-t border-[var(--border-subtle)] pt-3 text-sm leading-relaxed text-[var(--text-secondary)]">
-                {displayItem.description}
-              </p>
-            )}
           </div>
+
+          {!isMinimized && (
+            <div className="mt-4 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5">
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <div className="min-w-0 flex-1">
+                  {isPlaylist && (
+                    <span className="mb-2 inline-flex items-center gap-1 rounded-md bg-[var(--bg-muted)] px-2 py-0.5 text-xs font-medium text-[var(--text-secondary)]">
+                      <ListVideo className="h-3.5 w-3.5" />
+                      <span>Playlist</span>
+                    </span>
+                  )}
+                  <h1 className="text-lg font-semibold leading-snug text-[var(--text-primary)] sm:text-xl">
+                    {displayItem.title}
+                  </h1>
+                  <p className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-sm text-[var(--text-secondary)]">
+                    <span className="font-medium text-[var(--text-primary)]">
+                      {displayItem.channelName}
+                    </span>
+                    {views && (
+                      <>
+                        <span aria-hidden="true">•</span>
+                        <span>{views} views</span>
+                      </>
+                    )}
+                    {published && (
+                      <>
+                        <span aria-hidden="true">•</span>
+                        <span>{published}</span>
+                      </>
+                    )}
+                  </p>
+                </div>
+
+                {externalUrl && (
+                  <a
+                    href={externalUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-page)] px-3.5 py-1.5 text-xs font-medium text-[var(--text-primary)] transition-colors hover:bg-[var(--bg-surface-hover)]"
+                  >
+                    <span>Open on YouTube</span>
+                    <ExternalLink className="h-3.5 w-3.5" />
+                  </a>
+                )}
+              </div>
+
+              {displayItem.description && (
+                <p className="mt-3 whitespace-pre-line border-t border-[var(--border-subtle)] pt-3 text-sm leading-relaxed text-[var(--text-secondary)]">
+                  {displayItem.description}
+                </p>
+              )}
+            </div>
+          )}
         </div>
 
-        {/* YouTube-style Playlist Queue Panel */}
-        {isPlaylist && (
+        {/* YouTube-style Playlist Queue Panel (shown when expanded) */}
+        {!isMinimized && isPlaylist && (
           <aside className="flex max-h-[600px] flex-col overflow-hidden rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)]">
             <div className="border-b border-[var(--border-subtle)] px-4 py-3.5">
               <h2 className="line-clamp-1 text-base font-bold text-[var(--text-primary)]">
@@ -265,6 +500,30 @@ export default function VideoPlayer({
           </aside>
         )}
       </div>
+
+      {/* Resize Handles (minimized mode only) */}
+      {isMinimized && (
+        <>
+          <div
+            onPointerDown={(event) => startInteraction("resize-tl", event)}
+            className="absolute left-0 top-0 z-30 h-4 w-4 touch-none cursor-nwse-resize"
+            aria-label="Resize video player from top-left"
+            title="Drag to resize"
+          />
+          <button
+            type="button"
+            onPointerDown={(event) => startInteraction("resize-br", event)}
+            className="absolute bottom-0 right-0 z-30 flex h-5 w-5 touch-none items-end justify-end rounded-tl-md bg-black/55 p-0.5 text-white/90 transition-colors hover:bg-black/80 cursor-nwse-resize"
+            aria-label="Resize video player"
+            title="Drag corner to resize"
+          >
+            <svg viewBox="0 0 12 12" className="h-3 w-3" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round">
+              <path d="M11 5L5 11" />
+              <path d="M11 8.5L8.5 11" />
+            </svg>
+          </button>
+        </>
+      )}
     </section>
   );
 }

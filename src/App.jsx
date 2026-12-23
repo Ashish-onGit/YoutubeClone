@@ -74,6 +74,7 @@ export default function App() {
   const [lastQuery, setLastQuery] = useState("");
   const [results, setResults] = useState([]);
   const [selectedVideo, setSelectedVideo] = useState(null);
+  const [isPlayerMinimized, setIsPlayerMinimized] = useState(false);
   const [selectedChannel, setSelectedChannel] = useState(null);
   const [channelDetails, setChannelDetails] = useState(null);
   const [channelStatus, setChannelStatus] = useState("idle"); // idle | loading | success | error
@@ -156,6 +157,7 @@ export default function App() {
     setSelectedProviderId(providerId);
     setResults([]);
     setSelectedVideo(null);
+    setIsPlayerMinimized(false);
     setLastQuery("");
     setError(null);
     setStatus("idle");
@@ -176,10 +178,12 @@ export default function App() {
     inFlightKeyRef.current = requestKey;
 
     resetChannelView();
-    setSelectedVideo(null);
     setError(null);
     setLastQuery(query);
     setStatus("loading");
+    if (selectedVideo && !isPlayerMinimized) {
+      setIsPlayerMinimized(true);
+    }
 
     try {
       const data = await searchVideos({
@@ -227,7 +231,9 @@ export default function App() {
     const controller = new AbortController();
     channelAbortRef.current = controller;
 
-    setSelectedVideo(null);
+    if (selectedVideo && !isPlayerMinimized) {
+      setIsPlayerMinimized(true);
+    }
     setSelectedChannel(channel);
     setChannelDetails(null);
     setChannelError(null);
@@ -267,33 +273,20 @@ export default function App() {
     }
   };
 
+  const handleClosePlayer = () => {
+    setSelectedVideo(null);
+    setIsPlayerMinimized(false);
+  };
+
   const handleLogoClick = () => {
-    if (selectedVideo) {
-      setSelectedVideo(null);
+    if (selectedVideo && !isPlayerMinimized) {
+      setIsPlayerMinimized(true);
     } else if (selectedChannel) {
       resetChannelView();
     }
   };
 
-  const handleBackFromPlayer = () => {
-    setSelectedVideo(null);
-  };
-
-  const renderContent = () => {
-    if (selectedVideo) {
-      return (
-        <VideoPlayer
-          video={selectedVideo}
-          onBack={handleBackFromPlayer}
-          backLabel={
-            selectedChannel
-              ? `Back to ${selectedChannel.title}`
-              : "Back to results"
-          }
-        />
-      );
-    }
-
+  const renderBrowseContent = () => {
     if (selectedChannel) {
       return (
         <ChannelView
@@ -401,6 +394,8 @@ export default function App() {
     );
   };
 
+  const isFullPlayer = Boolean(selectedVideo) && !isPlayerMinimized;
+
   return (
     <div className="min-h-screen bg-[var(--bg-page)] text-[var(--text-primary)] transition-colors">
       <Header
@@ -413,19 +408,37 @@ export default function App() {
       />
 
       <main className="mx-auto max-w-7xl px-4 py-6 sm:px-6 sm:py-8">
-        {!selectedVideo && !selectedChannel && (
-          <SearchBar
-            value={searchInput}
-            onChange={setSearchInput}
-            onSubmit={handleSearch}
-            isLoading={status === "loading"}
-            provider={activeProvider}
-            searchType={searchType}
-            onChangeSearchType={handleChangeSearchType}
+        {/* Keep browse state alive (hidden while full player is open) */}
+        <div className={isFullPlayer ? "hidden" : ""}>
+          {!selectedChannel && (
+            <SearchBar
+              value={searchInput}
+              onChange={setSearchInput}
+              onSubmit={handleSearch}
+              isLoading={status === "loading"}
+              provider={activeProvider}
+              searchType={searchType}
+              onChangeSearchType={handleChangeSearchType}
+            />
+          )}
+
+          {renderBrowseContent()}
+        </div>
+
+        {/* Single persistent VideoPlayer so minimize/expand never reloads iframe */}
+        {selectedVideo && (
+          <VideoPlayer
+            video={selectedVideo}
+            isMinimized={isPlayerMinimized}
+            onToggleMinimize={() => setIsPlayerMinimized((prev) => !prev)}
+            onClose={handleClosePlayer}
+            backLabel={
+              selectedChannel
+                ? `Back to ${selectedChannel.title}`
+                : "Back to results"
+            }
           />
         )}
-
-        {renderContent()}
       </main>
     </div>
   );

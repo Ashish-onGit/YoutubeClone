@@ -116,6 +116,50 @@ export async function fetchChannelDetails({ provider, channelId, signal }) {
   };
 }
 
+export async function searchChannelVideos({
+  provider,
+  channelId,
+  query,
+  signal,
+}) {
+  const params = new URLSearchParams({
+    provider,
+    id: channelId,
+    q: query,
+  });
+
+  let response;
+  try {
+    response = await fetch(`${API_BASE_URL}/channel/search?${params.toString()}`, {
+      signal,
+    });
+  } catch (error) {
+    if (error.name === "AbortError") throw error;
+    throw new ApiError(
+      "Unable to reach the VideoHub server to search this channel.",
+      { code: "NETWORK_ERROR" }
+    );
+  }
+
+  const data = await response.json().catch(() => null);
+
+  if (!response.ok || !data?.success) {
+    throw new ApiError(
+      data?.error || "Failed to search channel videos.",
+      {
+        status: response.status,
+        code: data?.code || "CHANNEL_SEARCH_FAILED",
+      }
+    );
+  }
+
+  return {
+    provider: data.provider,
+    query: data.query,
+    results: Array.isArray(data.results) ? data.results : [],
+  };
+}
+
 export async function fetchPlaylistDetails({ provider, playlistId, signal }) {
   const params = new URLSearchParams({
     provider,

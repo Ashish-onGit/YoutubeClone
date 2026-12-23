@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   AlertCircle,
   ArrowLeft,
@@ -7,10 +7,13 @@ import {
   ExternalLink,
   ListVideo,
   Play,
+  Search,
   SearchX,
   UserRound,
+  X,
 } from "lucide-react";
 import StatePanel from "./StatePanel.jsx";
+import { searchChannelVideos } from "../services/api.js";
 import { formatCount, formatRelativeTime } from "../utils/format.js";
 
 function ShelfVideoCard({ video, onSelect }) {
@@ -254,7 +257,110 @@ export default function ChannelView({
   const [activeTab, setActiveTab] = useState("home");
   const [expandedBio, setExpandedBio] = useState(false);
 
+  // In-channel search state
+  const [isSearchOpen, setIsSearchOpen] = useState(false);
+  const [channelQuery, setChannelQuery] = useState("");
+  const [submittedQuery, setSubmittedQuery] = useState("");
+  const [searchResults, setSearchResults] = useState([]);
+  const [searchStatus, setSearchStatus] = useState("idle"); // idle | loading | success | error
+  const [searchError, setSearchError] = useState(null);
+
+  const searchInputRef = useRef(null);
+  const searchAbortRef = useRef(null);
+
   const info = details?.channel || channel;
+
+  // Reset in-channel search when switching to a different channel
+  useEffect(() => {
+    searchAbortRef.current?.abort();
+    setActiveTab("home");
+    setExpandedBio(false);
+    setIsSearchOpen(false);
+    setChannelQuery("");
+    setSubmittedQuery("");
+    setSearchResults([]);
+    setSearchStatus("idle");
+    setSearchError(null);
+  }, [channel.id]);
+
+  // Cancel in-flight search on unmount
+  useEffect(() => {
+    return () => searchAbortRef.current?.abort();
+  }, []);
+
+  // Auto-focus inline search input when opened
+  useEffect(() => {
+    if (isSearchOpen) {
+      searchInputRef.current?.focus();
+    }
+  }, [isSearchOpen]);
+
+  const runChannelSearch = async (rawQuery) => {
+    const query = rawQuery.trim();
+    if (!query) return;
+
+    searchAbortRef.current?.abort();
+    const controller = new AbortController();
+    searchAbortRef.current = controller;
+
+    setSubmittedQuery(query);
+    setActiveTab("search");
+    setSearchError(null);
+    setSearchStatus("loading");
+
+    try {
+      const data = await searchChannelVideos({
+        provider: info.provider || "youtube",
+        channelId: info.id,
+        query,
+        signal: controller.signal,
+      });
+
+      if (controller.signal.aborted) return;
+
+      setSearchResults(data.results);
+      setSearchStatus("success");
+    } catch (err) {
+      if (err.name === "AbortError" || controller.signal.aborted) return;
+
+      setSearchResults([]);
+      setSearchError(err.message || "Unable to search this channel.");
+      setSearchStatus("error");
+    } finally {
+      if (searchAbortRef.current === controller) {
+        searchAbortRef.current = null;
+      }
+    }
+  };
+
+  const handleSearchSubmit = (event) => {
+    event.preventDefault();
+    runChannelSearch(channelQuery);
+  };
+
+  const handleClearSearch = () => {
+    searchAbortRef.current?.abort();
+    setChannelQuery("");
+    setSubmittedQuery("");
+    setSearchResults([]);
+    setSearchStatus("idle");
+    setSearchError(null);
+    setIsSearchOpen(false);
+    if (activeTab === "search") {
+      setActiveTab("home");
+    }
+  };
+
+  const handleSearchKeyDown = (event) => {
+    if (event.key === "Escape") {
+      if (channelQuery) {
+        setChannelQuery("");
+      } else {
+        handleClearSearch();
+      }
+    }
+  };
+
   const videos = details?.videos || [];
   const playlists = details?.playlists || [];
   const shelves = details?.shelves || [];
@@ -376,9 +482,9 @@ export default function ChannelView({
             </div>
           </div>
 
-          {/* YouTube-style Underline Tabs */}
+          {/* YouTube-style Underline Tabs + In-Channel Search */}
           <div
-            className="mt-6 flex items-center gap-6 overflow-x-auto border-b border-[var(--border-subtle)]"
+            className="no-scrollbar mt-6 flex items-center gap-6 overflow-x-auto border-b border-[var(--border-subtle)]"
             role="tablist"
             aria-label="Channel sections"
           >
@@ -404,6 +510,56 @@ export default function ChannelView({
                 </button>
               );
             })}
+
+            {/* Inline Channel Search (matches YouTube tab bar) */}
+            <div className="relative flex shrink-0 items-center pb-2">
+              {isSearchOpen ? (
+                <form
+                  onSubmit={handleSearchSubmit}
+                  className={`flex items-center gap-1.5 border-b pb-1 transition-colors ${
+                    activeTab === "search"
+                      ? "border-[var(--text-primary)]"
+                      : "border-[var(--border-strong)] focus-within:border-[var(--text-primary)]"
+                  }`}
+                >
+                  <button
+                    type="submit"
+                    aria-label="Run in-channel search"
+                    className="flex h-6 w-6 items-center justify-center rounded-full text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+                  >
+                    <Search className="h-4 w-4" />
+                  </button>
+                  <input
+                    ref={searchInputRef}
+                    type="text"
+                    value={channelQuery}
+                    onChange={(event) => setChannelQuery(event.target.value)}
+                    onKeyDown={handleSearchKeyDown}
+                    placeholder="Search"
+                    aria-label={`Search videos in ${info.title}`}
+                    className="w-40 bg-transparent text-sm text-[var(--text-primary)] placeholder-[var(--text-muted)] focus:outline-none sm:w-52"
+                  />
+                  <button
+                    type="button"
+                    onClick={handleClearSearch}
+                    aria-label="Close channel search"
+                    className="flex h-6 w-6 items-center justify-center rounded-full text-[var(--text-muted)] hover:bg-[var(--bg-surface-hover)] hover:text-[var(--text-primary)]"
+                  >
+                    <X className="h-3.5 w-3.5" />
+                  </button>
+                </form>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => setIsSearchOpen(true)}
+                  aria-label={`Search in ${info.title}`}
+                  title={`Search in ${info.title}`}
+                  className="mb-1 flex h-8 w-8 items-center justify-center rounded-full text-[var(--text-secondary)] transition-colors hover:bg-[var(--bg-surface-hover)] hover:text-[var(--text-primary)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]"
+                >
+                  <Search className="h-4 w-4" />
+                </button>
+              )}
+            </div>
           </div>
 
           {/* Tab Content */}
@@ -483,6 +639,72 @@ export default function ChannelView({
                   title="No playlists found"
                   description={`${info.title} does not have any public playlists listed.`}
                 />
+              )
+            )}
+
+            {activeTab === "search" && (
+              searchStatus === "loading" ? (
+                <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+                  {Array.from({ length: 8 }).map((_, i) => (
+                    <div key={i} className="space-y-2">
+                      <div className="aspect-video w-full animate-pulse rounded-xl bg-[var(--bg-muted)]" />
+                      <div className="h-4 w-5/6 animate-pulse rounded bg-[var(--bg-muted)]" />
+                      <div className="h-3 w-1/2 animate-pulse rounded bg-[var(--bg-muted)]" />
+                    </div>
+                  ))}
+                </div>
+              ) : searchStatus === "error" ? (
+                <StatePanel
+                  icon={AlertCircle}
+                  tone="error"
+                  title="Unable to search channel"
+                  description={searchError}
+                  actionLabel="Try again"
+                  onAction={() => runChannelSearch(submittedQuery)}
+                />
+              ) : searchResults.length === 0 ? (
+                <StatePanel
+                  icon={SearchX}
+                  title="No matching videos"
+                  description={`No videos in ${info.title} matched "${submittedQuery}".`}
+                  actionLabel="Clear search"
+                  onAction={handleClearSearch}
+                />
+              ) : (
+                <div>
+                  <div className="mb-4 flex flex-wrap items-center justify-between gap-2 text-sm text-[var(--text-secondary)]">
+                    <p>
+                      Showing{" "}
+                      <span className="font-medium text-[var(--text-primary)]">
+                        {searchResults.length}
+                      </span>{" "}
+                      {searchResults.length === 1 ? "video" : "videos"} in{" "}
+                      <span className="font-medium text-[var(--text-primary)]">
+                        {info.title}
+                      </span>{" "}
+                      for{" "}
+                      <span className="font-medium text-[var(--text-primary)]">
+                        &ldquo;{submittedQuery}&rdquo;
+                      </span>
+                    </p>
+                    <button
+                      type="button"
+                      onClick={handleClearSearch}
+                      className="text-xs font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:underline"
+                    >
+                      Clear search
+                    </button>
+                  </div>
+                  <div className="grid grid-cols-1 gap-x-4 gap-y-6 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+                    {searchResults.map((video) => (
+                      <ChannelVideoGridCard
+                        key={video.id}
+                        video={video}
+                        onSelect={onSelectVideo}
+                      />
+                    ))}
+                  </div>
+                </div>
               )
             )}
           </div>
