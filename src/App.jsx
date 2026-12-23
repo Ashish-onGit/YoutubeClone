@@ -1,11 +1,23 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { AlertCircle, Search, SearchX, ServerOff } from "lucide-react";
+import {
+  AlertCircle,
+  ArrowLeft,
+  ExternalLink,
+  Search,
+  SearchX,
+  ServerOff,
+  UserRound,
+} from "lucide-react";
 import Header from "./components/Header.jsx";
 import SearchBar from "./components/SearchBar.jsx";
 import VideoCard from "./components/VideoCard.jsx";
 import VideoPlayer from "./components/VideoPlayer.jsx";
 import StatePanel from "./components/StatePanel.jsx";
-import { fetchProviders, searchVideos } from "./services/api.js";
+import {
+  fetchChannelVideos,
+  fetchProviders,
+  searchVideos,
+} from "./services/api.js";
 
 const DEFAULT_PROVIDERS = [
   {
@@ -65,13 +77,19 @@ export default function App() {
   const [providers, setProviders] = useState(DEFAULT_PROVIDERS);
   const [selectedProviderId, setSelectedProviderId] = useState("youtube");
   const [searchInput, setSearchInput] = useState("");
+  const [searchType, setSearchType] = useState("all");
   const [lastQuery, setLastQuery] = useState("");
   const [results, setResults] = useState([]);
   const [selectedVideo, setSelectedVideo] = useState(null);
+  const [selectedChannel, setSelectedChannel] = useState(null);
+  const [channelVideos, setChannelVideos] = useState([]);
+  const [channelStatus, setChannelStatus] = useState("idle"); // idle | loading | success | error
+  const [channelError, setChannelError] = useState(null);
   const [status, setStatus] = useState("idle"); // idle | loading | success | error
   const [error, setError] = useState(null);
 
   const abortControllerRef = useRef(null);
+  const channelAbortRef = useRef(null);
   const inFlightKeyRef = useRef(null);
 
   const activeProvider = useMemo(
@@ -113,15 +131,25 @@ export default function App() {
     return () => controller.abort();
   }, []);
 
-  // Cancel any active search request when unmounting
+  // Cancel any active requests when unmounting
   useEffect(() => {
     return () => {
       abortControllerRef.current?.abort();
+      channelAbortRef.current?.abort();
     };
   }, []);
 
   const handleToggleTheme = () => {
     setTheme((prev) => (prev === "dark" ? "light" : "dark"));
+  };
+
+  const resetChannelView = () => {
+    channelAbortRef.current?.abort();
+    channelAbortRef.current = null;
+    setSelectedChannel(null);
+    setChannelVideos([]);
+    setChannelStatus("idle");
+    setChannelError(null);
   };
 
   const handleSelectProvider = (providerId) => {
@@ -130,6 +158,7 @@ export default function App() {
     abortControllerRef.current?.abort();
     abortControllerRef.current = null;
     inFlightKeyRef.current = null;
+    resetChannelView();
 
     setSelectedProviderId(providerId);
     setResults([]);
@@ -139,11 +168,11 @@ export default function App() {
     setStatus("idle");
   };
 
-  const handleSearch = async (rawQuery) => {
+  const handleSearch = async (rawQuery, typeOverride = searchType) => {
     const query = rawQuery.trim();
     if (!query || !activeProvider?.available) return;
 
-    const requestKey = `${activeProvider.id}::${query.toLowerCase()}`;
+    const requestKey = `${activeProvider.id}::${typeOverride}::${query.toLowerCase()}`;
     if (inFlightKeyRef.current === requestKey) {
       return;
     }
@@ -153,6 +182,7 @@ export default function App() {
     abortControllerRef.current = controller;
     inFlightKeyRef.current = requestKey;
 
+    resetChannelView();
     setSelectedVideo(null);
     setError(null);
     setLastQuery(query);
@@ -162,6 +192,7 @@ export default function App() {
       const data = await searchVideos({
         provider: activeProvider.id,
         query,
+        type: typeOverride,
         signal: controller.signal,
       });
 
@@ -188,21 +219,189 @@ export default function App() {
     }
   };
 
-  const handleLogoClick = () => {
-    if (selectedVideo) {
-      setSelectedVideo(null);
+  const handleChangeSearchType = (nextType) => {
+    if (nextType === searchType) return;
+    setSearchType(nextType);
+
+    const activeQuery = lastQuery || searchInput.trim();
+    if (activeQuery && activeProvider?.available) {
+      handleSearch(activeQuery, nextType);
     }
   };
 
-  const handleBackToResults = () => {
+  const handleOpenChannel = async (channel) => {
+    channelAbortRef.current?.abort();
+    const controller = new AbortController();
+    channelAbortRef.current = controller;
+
     setSelectedVideo(null);
+    setSelectedChannel(channel);
+    setChannelVideos([]);
+    setChannelError(null);
+    setChannelStatus("loading");
+
+    try {
+      const data = await fetchChannelVideos({
+        provider: channel.provider || activeProvider.id,
+        channelId: channel.id,
+        signal: controller.signal,
+      });
+
+      if (controller.signal.aborted) return;
+
+      setChannelVideos(data.results);
+      setChannelStatus("success");
+    } catch (err) {
+      if (err.name === "AbortError" || controller.signal.aborted) return;
+
+      setChannelError({
+        message: err.message || "Unable to load videos for this channel.",
+        code: err.code || "CHANNEL_LOAD_FAILED",
+      });
+      setChannelStatus("error");
+    } finally {
+      if (channelAbortRef.current === controller) {
+        channelAbortRef.current = null;
+      }
+    }
+  };
+
+  const handleSelectItem = (item) => {
+    if (item.type === "channel") {
+      handleOpenChannel(item);
+    } else {
+      setSelectedVideo(item);
+    }
+  };
+
+  const handleLogoClick = () => {
+    if (selectedVideo) {
+      setSelectedVideo(null);
+    } else if (selectedChannel) {
+      resetChannelView();
+    }
+  };
+
+  const handleBackFromPlayer = () => {
+    setSelectedVideo(null);
+  };
+
+  const renderChannelView = () => {
+    const channelUrl =
+      selectedChannel.provider === "youtube"
+        ? `https://www.youtube.com/channel/${encodeURIComponent(selectedChannel.id)}`
+        : null;
+
+    return (
+      <section className="mx-auto w-full">
+        <button
+          type="button"
+          onClick={resetChannelView}
+          className="mb-4 inline-flex items-center gap-2 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3.5 py-2 text-sm font-medium text-[var(--text-primary)] transition-colors hover:bg-[var(--bg-surface-hover)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]"
+        >
+          <ArrowLeft className="h-4 w-4" />
+          <span>Back to results</span>
+        </button>
+
+        <div className="mb-6 flex flex-col gap-4 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex items-center gap-4">
+            {selectedChannel.thumbnail ? (
+              <img
+                src={selectedChannel.thumbnail}
+                alt={selectedChannel.title}
+                className="h-16 w-16 shrink-0 rounded-full border border-[var(--border-subtle)] object-cover"
+              />
+            ) : (
+              <div className="flex h-16 w-16 shrink-0 items-center justify-center rounded-full border border-[var(--border-subtle)] bg-[var(--bg-muted)] text-[var(--text-muted)]">
+                <UserRound className="h-7 w-7" />
+              </div>
+            )}
+            <div className="min-w-0">
+              <h1 className="text-lg font-semibold text-[var(--text-primary)] sm:text-xl">
+                {selectedChannel.title}
+              </h1>
+              {selectedChannel.description && (
+                <p className="mt-1 line-clamp-2 text-sm text-[var(--text-secondary)]">
+                  {selectedChannel.description}
+                </p>
+              )}
+            </div>
+          </div>
+
+          {channelUrl && (
+            <a
+              href={channelUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-page)] px-3.5 py-2 text-xs font-medium text-[var(--text-primary)] transition-colors hover:bg-[var(--bg-surface-hover)]"
+            >
+              <span>Open on YouTube</span>
+              <ExternalLink className="h-3.5 w-3.5" />
+            </a>
+          )}
+        </div>
+
+        {channelStatus === "loading" && <LoadingGrid />}
+
+        {channelStatus === "error" && channelError && (
+          <StatePanel
+            icon={AlertCircle}
+            tone="error"
+            title="Unable to load channel videos"
+            description={channelError.message}
+            actionLabel="Try again"
+            onAction={() => handleOpenChannel(selectedChannel)}
+          />
+        )}
+
+        {channelStatus === "success" && channelVideos.length === 0 && (
+          <StatePanel
+            icon={SearchX}
+            title="No embeddable videos found"
+            description={`No recent embeddable videos were returned for ${selectedChannel.title}.`}
+          />
+        )}
+
+        {channelStatus === "success" && channelVideos.length > 0 && (
+          <>
+            <p className="mb-4 text-sm text-[var(--text-secondary)]">
+              Latest videos from{" "}
+              <span className="font-medium text-[var(--text-primary)]">
+                {selectedChannel.title}
+              </span>
+            </p>
+            <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+              {channelVideos.map((video) => (
+                <VideoCard
+                  key={`${video.provider}-video-${video.id}`}
+                  video={video}
+                  onSelect={setSelectedVideo}
+                />
+              ))}
+            </div>
+          </>
+        )}
+      </section>
+    );
   };
 
   const renderContent = () => {
     if (selectedVideo) {
       return (
-        <VideoPlayer video={selectedVideo} onBack={handleBackToResults} />
+        <VideoPlayer
+          video={selectedVideo}
+          onBack={handleBackFromPlayer}
+          backLabel={
+            selectedChannel
+              ? `Back to ${selectedChannel.title}`
+              : "Back to results"
+          }
+        />
       );
+    }
+
+    if (selectedChannel) {
+      return renderChannelView();
     }
 
     if (!activeProvider?.available) {
@@ -253,8 +452,8 @@ export default function App() {
       return (
         <StatePanel
           icon={SearchX}
-          title="No videos found"
-          description={`No matching ${activeProvider.name} videos were found for "${lastQuery}". Try different keywords.`}
+          title="No results found"
+          description={`No matching ${activeProvider.name} results were found for "${lastQuery}". Try different keywords or switch the filter above.`}
         />
       );
     }
@@ -276,11 +475,11 @@ export default function App() {
           </div>
 
           <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-            {results.map((video) => (
+            {results.map((item) => (
               <VideoCard
-                key={`${video.provider}-${video.id}`}
-                video={video}
-                onSelect={setSelectedVideo}
+                key={`${item.provider}-${item.type || "video"}-${item.id}`}
+                video={item}
+                onSelect={handleSelectItem}
               />
             ))}
           </div>
@@ -291,8 +490,8 @@ export default function App() {
     return (
       <StatePanel
         icon={Search}
-        title="Search for videos"
-        description={`Enter a keyword above to search ${activeProvider.name} videos and play them directly inside VideoHub.`}
+        title="Search videos, playlists, and channels"
+        description={`Enter a keyword above to search ${activeProvider.name} and play videos or playlists directly inside VideoHub.`}
       />
     );
   };
@@ -309,13 +508,15 @@ export default function App() {
       />
 
       <main className="mx-auto max-w-7xl px-4 py-6 sm:px-6 sm:py-8">
-        {!selectedVideo && (
+        {!selectedVideo && !selectedChannel && (
           <SearchBar
             value={searchInput}
             onChange={setSearchInput}
             onSubmit={handleSearch}
             isLoading={status === "loading"}
             provider={activeProvider}
+            searchType={searchType}
+            onChangeSearchType={handleChangeSearchType}
           />
         )}
 

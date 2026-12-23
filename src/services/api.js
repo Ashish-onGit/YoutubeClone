@@ -34,10 +34,11 @@ export async function fetchProviders(signal) {
   return data.providers;
 }
 
-export async function searchVideos({ provider, query, signal }) {
+export async function searchVideos({ provider, query, type = "all", signal }) {
   const params = new URLSearchParams({
     provider,
     q: query,
+    type,
   });
 
   let response;
@@ -61,6 +62,43 @@ export async function searchVideos({ provider, query, signal }) {
       {
         status: response.status,
         code: data?.code || "SEARCH_FAILED",
+      }
+    );
+  }
+
+  return {
+    provider: data.provider,
+    results: Array.isArray(data.results) ? data.results : [],
+  };
+}
+
+export async function fetchChannelVideos({ provider, channelId, signal }) {
+  const params = new URLSearchParams({
+    provider,
+    id: channelId,
+  });
+
+  let response;
+  try {
+    response = await fetch(`${API_BASE_URL}/channel?${params.toString()}`, {
+      signal,
+    });
+  } catch (error) {
+    if (error.name === "AbortError") throw error;
+    throw new ApiError(
+      "Unable to reach the VideoHub server to load channel videos.",
+      { code: "NETWORK_ERROR" }
+    );
+  }
+
+  const data = await response.json().catch(() => null);
+
+  if (!response.ok || !data?.success) {
+    throw new ApiError(
+      data?.error || "Failed to load channel videos.",
+      {
+        status: response.status,
+        code: data?.code || "CHANNEL_LOAD_FAILED",
       }
     );
   }
