@@ -34,6 +34,25 @@ export async function fetchProviders(signal) {
   return data.providers;
 }
 
+export async function fetchSuggestions({ provider, query, signal }) {
+  const params = new URLSearchParams({
+    provider,
+    q: query,
+  });
+
+  try {
+    const response = await fetch(`${API_BASE_URL}/suggestions?${params.toString()}`, {
+      signal,
+    });
+    if (!response.ok) return [];
+    const data = await response.json().catch(() => null);
+    return Array.isArray(data?.suggestions) ? data.suggestions : [];
+  } catch (error) {
+    if (error.name === "AbortError") throw error;
+    return [];
+  }
+}
+
 export async function searchVideos({
   provider,
   query,
