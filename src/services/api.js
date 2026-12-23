@@ -18,7 +18,7 @@ export async function fetchProviders(signal) {
   } catch (error) {
     if (error.name === "AbortError") throw error;
     throw new ApiError(
-      "Unable to connect to the Kino backend. Make sure the server is running.",
+      "Unable to connect to the StudyFlow backend. Make sure the server is running.",
       { code: "NETWORK_ERROR" }
     );
   }
@@ -77,7 +77,7 @@ export async function searchVideos({
   } catch (error) {
     if (error.name === "AbortError") throw error;
     throw new ApiError(
-      "Unable to reach the Kino server. Check that the backend is running and VITE_API_BASE_URL is configured correctly.",
+      "Unable to reach the StudyFlow server. Check that the backend is running and VITE_API_BASE_URL is configured correctly.",
       { code: "NETWORK_ERROR" }
     );
   }
@@ -115,7 +115,7 @@ export async function fetchChannelDetails({ provider, channelId, signal }) {
   } catch (error) {
     if (error.name === "AbortError") throw error;
     throw new ApiError(
-      "Unable to reach the Kino server to load channel details.",
+      "Unable to reach the StudyFlow server to load channel details.",
       { code: "NETWORK_ERROR" }
     );
   }
@@ -248,7 +248,7 @@ export async function searchChannelVideos({
   } catch (error) {
     if (error.name === "AbortError") throw error;
     throw new ApiError(
-      "Unable to reach the Kino server to search this channel.",
+      "Unable to reach the StudyFlow server to search this channel.",
       { code: "NETWORK_ERROR" }
     );
   }
@@ -287,7 +287,7 @@ export async function fetchPlaylistDetails({ provider, playlistId, signal }) {
   } catch (error) {
     if (error.name === "AbortError") throw error;
     throw new ApiError(
-      "Unable to reach the Kino server to load playlist details.",
+      "Unable to reach the StudyFlow server to load playlist details.",
       { code: "NETWORK_ERROR" }
     );
   }

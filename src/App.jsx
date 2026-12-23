@@ -1,10 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { AlertCircle, Search, SearchX, ServerOff } from "lucide-react";
+import { AlertCircle, SearchX, ServerOff } from "lucide-react";
 import Header from "./components/Header.jsx";
 import SearchBar from "./components/SearchBar.jsx";
 import VideoCard from "./components/VideoCard.jsx";
 import VideoPlayer from "./components/VideoPlayer.jsx";
 import ChannelView from "./components/ChannelView.jsx";
+import LearningDashboard from "./components/LearningDashboard.jsx";
 import LoadMoreButton from "./components/LoadMoreButton.jsx";
 import StatePanel from "./components/StatePanel.jsx";
 import {
@@ -27,7 +28,7 @@ const DEFAULT_PROVIDERS = [
     available: false,
     configured: false,
     reason:
-      "Microsoft officially retired the standalone Bing Search APIs (including Bing Video Search API) on August 11, 2025. The replacement service, Grounding with Bing Search in Azure AI Foundry, is designed for LLM grounding rather than returning raw video lists or embeddable video metadata. Kino does not scrape Bing pages or use unofficial extraction.",
+      "Microsoft officially retired the standalone Bing Search APIs (including Bing Video Search API) on August 11, 2025. The replacement service, Grounding with Bing Search in Azure AI Foundry, is designed for LLM grounding rather than returning raw video lists or embeddable video metadata. StudyFlow does not scrape Bing pages or use unofficial extraction.",
   },
 ];
 
@@ -336,6 +337,12 @@ export default function App() {
     }
   };
 
+  const handlePickTopic = (topicQuery, topicType = "all") => {
+    setSearchInput(topicQuery);
+    setSearchType(topicType);
+    handleSearch(topicQuery, topicType);
+  };
+
   const renderBrowseContent = () => {
     if (selectedChannel) {
       return (
@@ -444,13 +451,7 @@ export default function App() {
       );
     }
 
-    return (
-      <StatePanel
-        icon={Search}
-        title="Search videos, playlists, and channels"
-        description={`Enter a keyword above to search ${activeProvider.name} and play videos or playlists directly inside Kino.`}
-      />
-    );
+    return <LearningDashboard onPickTopic={handlePickTopic} />;
   };
 
   const isFullPlayer = Boolean(selectedVideo) && !isPlayerMinimized;

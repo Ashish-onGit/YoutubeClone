@@ -238,7 +238,7 @@ export default function VideoPlayer({
     <section
       className={
         isMinimized
-          ? "fixed z-50 overflow-hidden rounded-xl border border-[var(--border-strong)] bg-[var(--bg-surface)] shadow-2xl"
+          ? "fixed z-50 overflow-hidden rounded-2xl border border-[var(--border-strong)] bg-[var(--bg-surface-solid)]/95 shadow-2xl shadow-purple-950/40 backdrop-blur-xl"
           : `mx-auto w-full ${isPlaylist ? "max-w-7xl" : "max-w-5xl"}`
       }
       style={
@@ -363,7 +363,7 @@ export default function VideoPlayer({
           </div>
 
           {!isMinimized && (
-            <div className="mt-4 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5">
+            <div className="glass-panel mt-4 rounded-2xl p-5">
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div className="min-w-0 flex-1">
                   {isPlaylist && (
@@ -418,7 +418,7 @@ export default function VideoPlayer({
 
         {/* YouTube-style Playlist Queue Panel (shown when expanded) */}
         {!isMinimized && isPlaylist && (
-          <aside className="flex max-h-[600px] flex-col overflow-hidden rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)]">
+          <aside className="glass-panel flex max-h-[600px] flex-col overflow-hidden rounded-2xl">
             <div className="border-b border-[var(--border-subtle)] px-4 py-3.5">
               <h2 className="line-clamp-1 text-base font-bold text-[var(--text-primary)]">
                 {playlistTitle}
