@@ -41,7 +41,7 @@ export default function SearchBar({
                 : `Search ${provider?.name || "videos, playlists, or channels"}...`
             }
             aria-label="Search videos, playlists, or channels"
-            className="h-12 w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] pl-12 pr-10 text-base text-[var(--text-primary)] placeholder-[var(--text-muted)] transition-colors focus:border-[var(--border-strong)] focus:outline-none focus:ring-2 focus:ring-[var(--accent)]/30 disabled:cursor-not-allowed disabled:opacity-60"
+            className="h-12 w-full rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] pl-12 pr-10 text-base text-[var(--text-primary)] placeholder-[var(--text-muted)] shadow-sm transition-all duration-150 hover:border-[var(--border-strong)] focus:border-[var(--accent)] focus:outline-none focus:ring-3 focus:ring-[var(--accent-soft)] disabled:cursor-not-allowed disabled:opacity-60"
           />
           {value && !isDisabled && (
             <button
@@ -58,7 +58,7 @@ export default function SearchBar({
         <button
           type="submit"
           disabled={isDisabled || !trimmed || isLoading}
-          className="flex h-12 shrink-0 items-center justify-center gap-2 rounded-xl bg-[var(--accent)] px-6 text-sm font-medium text-white transition-colors hover:bg-[var(--accent-hover)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--bg-page)] disabled:cursor-not-allowed disabled:opacity-50"
+          className="flex h-12 shrink-0 items-center justify-center gap-2 rounded-2xl bg-[var(--accent)] px-6 text-sm font-medium text-white shadow-sm transition-all duration-150 hover:bg-[var(--accent-hover)] hover:shadow-md focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--bg-page)] active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50"
         >
           {isLoading ? (
             <>
@@ -87,10 +87,10 @@ export default function SearchBar({
                 aria-selected={active}
                 disabled={isDisabled}
                 onClick={() => onChangeSearchType(item.id)}
-                className={`rounded-full px-3.5 py-1 text-xs font-medium transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)] disabled:cursor-not-allowed disabled:opacity-50 ${
+                className={`rounded-full px-3.5 py-1.5 text-xs font-medium transition-all duration-150 focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)] disabled:cursor-not-allowed disabled:opacity-50 ${
                   active
-                    ? "bg-[var(--text-primary)] text-[var(--bg-page)]"
-                    : "border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:bg-[var(--bg-surface-hover)] hover:text-[var(--text-primary)]"
+                    ? "bg-[var(--accent)] text-white shadow-sm"
+                    : "border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:border-[var(--border-strong)] hover:bg-[var(--bg-surface-hover)] hover:text-[var(--text-primary)]"
                 }`}
               >
                 {item.label}

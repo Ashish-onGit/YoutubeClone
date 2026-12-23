@@ -27,7 +27,7 @@ const DEFAULT_PROVIDERS = [
     available: false,
     configured: false,
     reason:
-      "Microsoft officially retired the standalone Bing Search APIs (including Bing Video Search API) on August 11, 2025. The replacement service, Grounding with Bing Search in Azure AI Foundry, is designed for LLM grounding rather than returning raw video lists or embeddable video metadata. VideoHub does not scrape Bing pages or use unofficial extraction.",
+      "Microsoft officially retired the standalone Bing Search APIs (including Bing Video Search API) on August 11, 2025. The replacement service, Grounding with Bing Search in Azure AI Foundry, is designed for LLM grounding rather than returning raw video lists or embeddable video metadata. Kino does not scrape Bing pages or use unofficial extraction.",
   },
 ];
 
@@ -448,7 +448,7 @@ export default function App() {
       <StatePanel
         icon={Search}
         title="Search videos, playlists, and channels"
-        description={`Enter a keyword above to search ${activeProvider.name} and play videos or playlists directly inside VideoHub.`}
+        description={`Enter a keyword above to search ${activeProvider.name} and play videos or playlists directly inside Kino.`}
       />
     );
   };

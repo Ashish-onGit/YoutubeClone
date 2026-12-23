@@ -13,7 +13,7 @@ export default function StatePanel({
   };
 
   return (
-    <div className="mx-auto mt-10 flex max-w-lg flex-col items-center rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-6 py-10 text-center">
+    <div className="mx-auto mt-10 flex max-w-lg flex-col items-center rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-6 py-11 text-center shadow-sm">
       {Icon && (
         <div
           className={`mb-4 flex h-12 w-12 items-center justify-center rounded-full ${iconStyles[tone] || iconStyles.neutral}`}

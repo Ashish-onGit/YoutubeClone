@@ -9,7 +9,7 @@ export default function VideoCard({ video, onSelect }) {
     <button
       type="button"
       onClick={() => onSelect(video)}
-      className="group flex flex-col overflow-hidden rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-left transition-colors hover:border-[var(--border-strong)] hover:bg-[var(--bg-surface-hover)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]"
+      className="group flex flex-col overflow-hidden rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-left transition-all duration-200 hover:-translate-y-0.5 hover:border-[var(--border-strong)] hover:bg-[var(--bg-surface-hover)] hover:shadow-lg hover:shadow-black/5 dark:hover:shadow-black/30 focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]"
     >
       <div className="relative aspect-video w-full overflow-hidden bg-[var(--bg-muted)]">
         {isChannel ? (

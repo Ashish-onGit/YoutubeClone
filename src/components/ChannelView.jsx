@@ -43,7 +43,7 @@ function ShelfVideoCard({ video, onSelect }) {
       onClick={() => onSelect(video)}
       className="group flex w-56 shrink-0 flex-col text-left focus:outline-none sm:w-64"
     >
-      <div className="relative aspect-video w-full overflow-hidden rounded-xl bg-[var(--bg-muted)]">
+      <div className="relative aspect-video w-full overflow-hidden rounded-xl bg-[var(--bg-muted)] ring-1 ring-transparent transition-all duration-200 group-hover:ring-[var(--border-strong)]">
         {video.thumbnail ? (
           <img
             src={video.thumbnail}
@@ -56,6 +56,11 @@ function ShelfVideoCard({ video, onSelect }) {
             <Play className="h-7 w-7" />
           </div>
         )}
+        <div className="pointer-events-none absolute inset-0 flex items-center justify-center bg-black/0 transition-colors duration-200 group-hover:bg-black/20">
+          <span className="flex h-10 w-10 items-center justify-center rounded-full bg-black/75 text-white opacity-0 transition-all duration-200 group-hover:scale-105 group-hover:opacity-100">
+            <Play className="ml-0.5 h-4 w-4 fill-current" />
+          </span>
+        </div>
         {video.duration && (
           <span className="absolute bottom-1.5 right-1.5 rounded bg-black/80 px-1.5 py-0.5 text-[11px] font-medium tabular-nums text-white">
             {video.duration}
@@ -63,7 +68,7 @@ function ShelfVideoCard({ video, onSelect }) {
         )}
       </div>
 
-      <h3 className="mt-2 line-clamp-2 text-sm font-semibold leading-snug text-[var(--text-primary)] group-hover:text-[var(--text-primary)]">
+      <h3 className="mt-2 line-clamp-2 text-sm font-semibold leading-snug text-[var(--text-primary)] transition-colors group-hover:text-[var(--accent)]">
         {video.title}
       </h3>
       {(views || age) && (
@@ -162,7 +167,7 @@ function ChannelVideoGridCard({ video, onSelect }) {
       onClick={() => onSelect(video)}
       className="group flex flex-col text-left focus:outline-none"
     >
-      <div className="relative aspect-video w-full overflow-hidden rounded-xl bg-[var(--bg-muted)]">
+      <div className="relative aspect-video w-full overflow-hidden rounded-xl bg-[var(--bg-muted)] ring-1 ring-transparent transition-all duration-200 group-hover:ring-[var(--border-strong)]">
         {video.thumbnail ? (
           <img
             src={video.thumbnail}
@@ -175,6 +180,11 @@ function ChannelVideoGridCard({ video, onSelect }) {
             <Play className="h-8 w-8" />
           </div>
         )}
+        <div className="pointer-events-none absolute inset-0 flex items-center justify-center bg-black/0 transition-colors duration-200 group-hover:bg-black/20">
+          <span className="flex h-11 w-11 items-center justify-center rounded-full bg-black/75 text-white opacity-0 transition-all duration-200 group-hover:scale-105 group-hover:opacity-100">
+            <Play className="ml-0.5 h-5 w-5 fill-current" />
+          </span>
+        </div>
         {video.duration && (
           <span className="absolute bottom-1.5 right-1.5 rounded bg-black/80 px-1.5 py-0.5 text-[11px] font-medium tabular-nums text-white">
             {video.duration}
@@ -182,7 +192,7 @@ function ChannelVideoGridCard({ video, onSelect }) {
         )}
       </div>
 
-      <h3 className="mt-2.5 line-clamp-2 text-sm font-semibold leading-snug text-[var(--text-primary)]">
+      <h3 className="mt-2.5 line-clamp-2 text-sm font-semibold leading-snug text-[var(--text-primary)] transition-colors group-hover:text-[var(--accent)]">
         {video.title}
       </h3>
       {(views || age) && (
@@ -226,10 +236,10 @@ function ChannelPlaylistCard({ playlist, onSelect }) {
         </span>
       </div>
 
-      <h3 className="mt-2.5 line-clamp-2 text-sm font-semibold leading-snug text-[var(--text-primary)]">
+      <h3 className="mt-2.5 line-clamp-2 text-sm font-semibold leading-snug text-[var(--text-primary)] transition-colors group-hover:text-[var(--accent)]">
         {playlist.title}
       </h3>
-      <p className="mt-1 text-xs font-medium text-[var(--text-secondary)] group-hover:text-[var(--text-primary)]">
+      <p className="mt-1 text-xs font-medium text-[var(--text-secondary)] transition-colors group-hover:text-[var(--text-primary)]">
         View full playlist
       </p>
     </button>

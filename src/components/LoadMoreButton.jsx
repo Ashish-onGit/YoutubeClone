@@ -17,7 +17,7 @@ export default function LoadMoreButton({
         type="button"
         onClick={onClick}
         disabled={isLoading}
-        className="inline-flex min-w-[148px] items-center justify-center gap-2 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-6 py-2.5 text-sm font-medium text-[var(--text-primary)] transition-colors hover:border-[var(--border-strong)] hover:bg-[var(--bg-surface-hover)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)] disabled:cursor-not-allowed disabled:opacity-60"
+        className="inline-flex min-w-[156px] items-center justify-center gap-2 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-6 py-2.5 text-sm font-medium text-[var(--text-primary)] shadow-sm transition-all duration-150 hover:-translate-y-0.5 hover:border-[var(--border-strong)] hover:bg-[var(--bg-surface-hover)] hover:shadow focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)] active:translate-y-0 disabled:cursor-not-allowed disabled:opacity-60"
       >
         {isLoading ? (
           <>
