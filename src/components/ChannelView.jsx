@@ -139,7 +139,14 @@ function PlaylistShelf({ shelf, onSelectVideo, onPlayPlaylist }) {
             <ShelfVideoCard
               key={`${playlist.id}-${video.id}`}
               video={video}
-              onSelect={onSelectVideo}
+              onSelect={(selected) =>
+                onPlayPlaylist({
+                  ...playlist,
+                  type: "playlist",
+                  initialVideoId: selected.id,
+                  initialVideo: selected,
+                })
+              }
             />
           ))}
         </div>

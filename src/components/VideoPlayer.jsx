@@ -2,6 +2,10 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import {
   AlertCircle,
   ArrowLeft,
+  ChevronDown,
+  ChevronLeft,
+  ChevronRight,
+  ChevronUp,
   ExternalLink,
   GripHorizontal,
   ListVideo,
@@ -9,6 +13,7 @@ import {
   Maximize2,
   PictureInPicture2,
   Play,
+  RefreshCw,
   X,
 } from "lucide-react";
 import { fetchPlaylistDetails } from "../services/api.js";
@@ -70,6 +75,9 @@ export default function VideoPlayer({
   const isPlaylist = video.type === "playlist";
   const [playlistData, setPlaylistData] = useState(null);
   const [playlistLoading, setPlaylistLoading] = useState(false);
+  const [playlistError, setPlaylistError] = useState(null);
+  const [playlistReloadKey, setPlaylistReloadKey] = useState(0);
+  const [isQueueExpanded, setIsQueueExpanded] = useState(true);
   const [activeIndex, setActiveIndex] = useState(0);
 
   // Floating mini-player size & position
@@ -84,6 +92,8 @@ export default function VideoPlayer({
   useEffect(() => {
     setActiveIndex(0);
     setPlaylistData(null);
+    setPlaylistError(null);
+    setIsQueueExpanded(true);
 
     if (!isPlaylist || video.provider !== "youtube") {
       setPlaylistLoading(false);
@@ -99,12 +109,20 @@ export default function VideoPlayer({
       signal: controller.signal,
     })
       .then((data) => {
-        if (!controller.signal.aborted) {
-          setPlaylistData(data);
+        if (controller.signal.aborted) return;
+        setPlaylistData(data);
+        if (video.initialVideoId && Array.isArray(data?.videos)) {
+          const matchIdx = data.videos.findIndex(
+            (item) => item.id === video.initialVideoId
+          );
+          if (matchIdx >= 0) {
+            setActiveIndex(matchIdx);
+          }
         }
       })
-      .catch(() => {
-        // Fallback gracefully to the native YouTube videoseries embed
+      .catch((err) => {
+        if (err.name === "AbortError" || controller.signal.aborted) return;
+        setPlaylistError(err.message || "Could not load playlist videos.");
       })
       .finally(() => {
         if (!controller.signal.aborted) {
@@ -113,7 +131,7 @@ export default function VideoPlayer({
       });
 
     return () => controller.abort();
-  }, [isPlaylist, video.id, video.provider]);
+  }, [isPlaylist, video.id, video.provider, video.initialVideoId, playlistReloadKey]);
 
   // Keep mini-player within viewport when browser window resizes
   useEffect(() => {
@@ -212,7 +230,12 @@ export default function VideoPlayer({
   };
 
   const queue = playlistData?.videos || [];
-  const activeTrack = isPlaylist && queue[activeIndex] ? queue[activeIndex] : null;
+  const activeTrack =
+    isPlaylist && queue[activeIndex]
+      ? queue[activeIndex]
+      : isPlaylist && video.initialVideo
+        ? video.initialVideo
+        : null;
 
   const getEmbedUrl = () => {
     if (video.provider !== "youtube") return null;
@@ -233,6 +256,170 @@ export default function VideoPlayer({
   const playlistTitle = playlistData?.playlist?.title || video.title;
   const playlistChannel =
     playlistData?.playlist?.channelName || video.channelName;
+  const totalPlaylistCount =
+    playlistData?.playlist?.itemCount || queue.length || null;
+
+  const renderPlaylistPanel = (extraClass = "") => (
+    <aside
+      className={`glass-panel flex flex-col overflow-hidden rounded-2xl ${extraClass}`}
+      aria-label="Playlist videos"
+    >
+      <div className="flex items-center justify-between gap-2 border-b border-[var(--border-subtle)] px-4 py-3">
+        <div className="min-w-0 flex-1">
+          <div className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wide text-[var(--accent)]">
+            <ListVideo className="h-3.5 w-3.5 shrink-0" />
+            <span>Playlist Queue</span>
+          </div>
+          <h2 className="mt-0.5 line-clamp-1 text-sm font-bold text-[var(--text-primary)] sm:text-base">
+            {playlistTitle}
+          </h2>
+          <p className="mt-0.5 text-xs text-[var(--text-secondary)]">
+            {playlistChannel}
+            {queue.length > 0 &&
+              ` • ${activeIndex + 1} / ${queue.length}${totalPlaylistCount && totalPlaylistCount > queue.length ? ` (of ${totalPlaylistCount})` : ""}`}
+          </p>
+        </div>
+
+        <div className="flex shrink-0 items-center gap-1">
+          {queue.length > 1 && (
+            <>
+              <button
+                type="button"
+                onClick={() =>
+                  setActiveIndex((prev) =>
+                    prev > 0 ? prev - 1 : queue.length - 1
+                  )
+                }
+                aria-label="Previous video in playlist"
+                className="flex h-7 w-7 items-center justify-center rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-secondary)] transition-colors hover:border-[var(--border-strong)] hover:text-[var(--text-primary)]"
+              >
+                <ChevronLeft className="h-4 w-4" />
+              </button>
+              <button
+                type="button"
+                onClick={() =>
+                  setActiveIndex((prev) =>
+                    prev < queue.length - 1 ? prev + 1 : 0
+                  )
+                }
+                aria-label="Next video in playlist"
+                className="flex h-7 w-7 items-center justify-center rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-secondary)] transition-colors hover:border-[var(--border-strong)] hover:text-[var(--text-primary)]"
+              >
+                <ChevronRight className="h-4 w-4" />
+              </button>
+            </>
+          )}
+          <button
+            type="button"
+            onClick={() => setIsQueueExpanded((prev) => !prev)}
+            aria-label={isQueueExpanded ? "Collapse playlist" : "Expand playlist"}
+            className="flex h-7 w-7 items-center justify-center rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-secondary)] transition-colors hover:border-[var(--border-strong)] hover:text-[var(--text-primary)] lg:hidden"
+          >
+            {isQueueExpanded ? (
+              <ChevronUp className="h-4 w-4" />
+            ) : (
+              <ChevronDown className="h-4 w-4" />
+            )}
+          </button>
+        </div>
+      </div>
+
+      <div
+        className={`overflow-y-auto p-2 ${
+          isQueueExpanded
+            ? "max-h-[340px] lg:max-h-[560px]"
+            : "hidden lg:block lg:max-h-[560px]"
+        }`}
+      >
+        {playlistLoading ? (
+          <div className="flex items-center justify-center gap-2 py-8 text-xs text-[var(--text-secondary)]">
+            <Loader2 className="h-4 w-4 animate-spin" />
+            <span>Loading playlist videos...</span>
+          </div>
+        ) : playlistError ? (
+          <div className="flex flex-col items-center gap-2.5 px-4 py-6 text-center">
+            <p className="text-xs text-[var(--text-secondary)]">
+              {playlistError}
+            </p>
+            <button
+              type="button"
+              onClick={() => setPlaylistReloadKey((prev) => prev + 1)}
+              className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 py-1.5 text-xs font-medium text-[var(--text-primary)] transition-colors hover:border-[var(--border-strong)] hover:bg-[var(--bg-surface-hover)]"
+            >
+              <RefreshCw className="h-3.5 w-3.5" />
+              <span>Retry</span>
+            </button>
+          </div>
+        ) : queue.length > 0 ? (
+          <ul className="space-y-1">
+            {queue.map((item, idx) => {
+              const isActive = idx === activeIndex;
+              return (
+                <li key={`${item.id}-${idx}`}>
+                  <button
+                    type="button"
+                    onClick={() => setActiveIndex(idx)}
+                    className={`flex w-full items-start gap-2.5 rounded-xl p-2 text-left transition-colors ${
+                      isActive
+                        ? "bg-[var(--accent-soft)] ring-1 ring-[var(--accent)]/40"
+                        : "hover:bg-[var(--bg-surface-hover)]"
+                    }`}
+                  >
+                    <span className="mt-5 w-5 shrink-0 text-center text-[11px] font-medium text-[var(--text-muted)]">
+                      {isActive ? (
+                        <Play className="mx-auto h-3 w-3 fill-current text-[var(--accent)]" />
+                      ) : (
+                        idx + 1
+                      )}
+                    </span>
+
+                    <div className="relative aspect-video w-24 shrink-0 overflow-hidden rounded-lg bg-[var(--bg-muted)]">
+                      {item.thumbnail ? (
+                        <img
+                          src={item.thumbnail}
+                          alt={item.title}
+                          loading="lazy"
+                          className="h-full w-full object-cover"
+                        />
+                      ) : (
+                        <div className="flex h-full w-full items-center justify-center text-[var(--text-muted)]">
+                          <Play className="h-4 w-4" />
+                        </div>
+                      )}
+                      {item.duration && (
+                        <span className="absolute bottom-1 right-1 rounded bg-black/80 px-1 py-0.5 text-[10px] font-medium tabular-nums text-white">
+                          {item.duration}
+                        </span>
+                      )}
+                    </div>
+
+                    <div className="min-w-0 flex-1">
+                      <p
+                        className={`line-clamp-2 text-xs font-semibold leading-snug ${
+                          isActive
+                            ? "text-[var(--accent)]"
+                            : "text-[var(--text-primary)]"
+                        }`}
+                      >
+                        {item.title}
+                      </p>
+                      <p className="mt-1 truncate text-[11px] text-[var(--text-secondary)]">
+                        {item.channelName}
+                      </p>
+                    </div>
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        ) : (
+          <p className="px-4 py-8 text-center text-xs text-[var(--text-secondary)]">
+            Use the embedded player controls to browse playlist videos.
+          </p>
+        )}
+      </div>
+    </aside>
+  );
 
   return (
     <section
@@ -362,6 +549,9 @@ export default function VideoPlayer({
             </div>
           </div>
 
+          {/* On mobile (< lg), place playlist queue right beneath the video so it's immediately visible */}
+          {!isMinimized && isPlaylist && renderPlaylistPanel("mt-4 lg:hidden")}
+
           {!isMinimized && (
             <div className="glass-panel mt-4 rounded-2xl p-5">
               <div className="flex flex-wrap items-start justify-between gap-3">
@@ -416,89 +606,8 @@ export default function VideoPlayer({
           )}
         </div>
 
-        {/* YouTube-style Playlist Queue Panel (shown when expanded) */}
-        {!isMinimized && isPlaylist && (
-          <aside className="glass-panel flex max-h-[600px] flex-col overflow-hidden rounded-2xl">
-            <div className="border-b border-[var(--border-subtle)] px-4 py-3.5">
-              <h2 className="line-clamp-1 text-base font-bold text-[var(--text-primary)]">
-                {playlistTitle}
-              </h2>
-              <p className="mt-0.5 text-xs text-[var(--text-secondary)]">
-                {playlistChannel}
-                {queue.length > 0 && ` • ${activeIndex + 1} / ${queue.length}`}
-              </p>
-            </div>
-
-            <div className="flex-1 overflow-y-auto p-2">
-              {playlistLoading ? (
-                <div className="flex items-center justify-center gap-2 py-10 text-xs text-[var(--text-secondary)]">
-                  <Loader2 className="h-4 w-4 animate-spin" />
-                  <span>Loading playlist videos...</span>
-                </div>
-              ) : queue.length > 0 ? (
-                <ul className="space-y-1">
-                  {queue.map((item, idx) => {
-                    const isActive = idx === activeIndex;
-                    return (
-                      <li key={`${item.id}-${idx}`}>
-                        <button
-                          type="button"
-                          onClick={() => setActiveIndex(idx)}
-                          className={`flex w-full items-start gap-2.5 rounded-lg p-2 text-left transition-colors ${
-                            isActive
-                              ? "bg-[var(--bg-muted)]"
-                              : "hover:bg-[var(--bg-surface-hover)]"
-                          }`}
-                        >
-                          <span className="mt-5 w-4 shrink-0 text-center text-[11px] font-medium text-[var(--text-muted)]">
-                            {isActive ? (
-                              <Play className="mx-auto h-3 w-3 fill-current text-[var(--text-primary)]" />
-                            ) : (
-                              idx + 1
-                            )}
-                          </span>
-
-                          <div className="relative aspect-video w-24 shrink-0 overflow-hidden rounded-md bg-[var(--bg-muted)]">
-                            {item.thumbnail ? (
-                              <img
-                                src={item.thumbnail}
-                                alt={item.title}
-                                loading="lazy"
-                                className="h-full w-full object-cover"
-                              />
-                            ) : (
-                              <div className="flex h-full w-full items-center justify-center text-[var(--text-muted)]">
-                                <Play className="h-4 w-4" />
-                              </div>
-                            )}
-                            {item.duration && (
-                              <span className="absolute bottom-1 right-1 rounded bg-black/80 px-1 py-0.5 text-[10px] font-medium tabular-nums text-white">
-                                {item.duration}
-                              </span>
-                            )}
-                          </div>
-
-                          <div className="min-w-0 flex-1">
-                            <p className="line-clamp-2 text-xs font-semibold leading-snug text-[var(--text-primary)]">
-                              {item.title}
-                            </p>
-                            <p className="mt-1 truncate text-[11px] text-[var(--text-secondary)]">
-                              {item.channelName}
-                            </p>
-                          </div>
-                        </button>
-                      </li>
-                    );
-                  })}
-                </ul>
-              ) : (
-                <p className="px-4 py-8 text-center text-xs text-[var(--text-secondary)]">
-                  Use the embedded player controls to browse playlist videos.
-                </p>
-              )}
-            </div>
-          </aside>
-        )}
+        {/* Desktop Playlist Queue Sidebar (>= lg) */}
+        {!isMinimized && isPlaylist && renderPlaylistPanel("hidden lg:flex lg:max-h-[620px]")}
       </div>
 
       {/* Resize Handles (minimized mode only) */}
