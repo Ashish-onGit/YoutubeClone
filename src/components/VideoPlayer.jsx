@@ -274,6 +274,25 @@ export default function VideoPlayer({
   const totalPlaylistCount =
     playlistData?.playlist?.itemCount || queue.length || null;
 
+  const getPipWrapperUrl = useCallback(() => {
+    if (video.provider !== "youtube" || typeof window === "undefined") {
+      return null;
+    }
+    const url = new URL("/pip-player.html", window.location.origin);
+    if (isPlaylist) {
+      url.searchParams.set("list", video.id);
+      if (activeTrack?.id) {
+        url.searchParams.set("v", activeTrack.id);
+      }
+    } else {
+      url.searchParams.set("v", video.id);
+    }
+    if (displayItem.title) {
+      url.searchParams.set("title", displayItem.title);
+    }
+    return url.toString();
+  }, [video.provider, video.id, isPlaylist, activeTrack?.id, displayItem.title]);
+
   const closeFloatingWindow = useCallback(() => {
     const win = pipWindowRef.current;
     pipWindowRef.current = null;
@@ -291,6 +310,9 @@ export default function VideoPlayer({
       return;
     }
 
+    const wrapperUrl = getPipWrapperUrl();
+    if (!wrapperUrl) return;
+
     try {
       const pipWin = await window.documentPictureInPicture.requestWindow({
         width: 420,
@@ -298,29 +320,21 @@ export default function VideoPlayer({
       });
 
       pipWin.document.title = displayItem.title || "StudyFlow Player";
-
-      // Ensure YouTube receives a valid referrer header inside the PiP document
-      const referrerMeta = pipWin.document.createElement("meta");
-      referrerMeta.name = "referrer";
-      referrerMeta.content = "strict-origin-when-cross-origin";
-      pipWin.document.head.appendChild(referrerMeta);
-
       pipWin.document.documentElement.style.cssText =
         "margin:0;padding:0;background:#000;overflow:hidden;height:100%;width:100%;";
       pipWin.document.body.style.cssText =
         "margin:0;padding:0;background:#000;overflow:hidden;height:100%;width:100%;";
 
+      // Load a real same-origin HTML page inside the PiP window so YouTube
+      // always receives a valid HTTP Referer header (fixes Error 153).
       const iframe = pipWin.document.createElement("iframe");
       iframe.title = displayItem.title || "Video player";
       iframe.allow =
         "accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share";
-      // Set referrerPolicy attribute BEFORE assigning src to avoid YouTube Error 153
-      iframe.setAttribute("referrerpolicy", "strict-origin-when-cross-origin");
-      iframe.referrerPolicy = "strict-origin-when-cross-origin";
       iframe.allowFullscreen = true;
       iframe.style.cssText = "border:0;width:100%;height:100%;display:block;";
       pipWin.document.body.appendChild(iframe);
-      iframe.src = embedUrl;
+      iframe.src = wrapperUrl;
 
       pipWin.addEventListener("pagehide", () => {
         pipWindowRef.current = null;
@@ -334,18 +348,33 @@ export default function VideoPlayer({
       // Fall back to in-app mini player if floating window is blocked
       onToggleMinimize();
     }
-  }, [supportsDocPip, embedUrl, displayItem.title, closeFloatingWindow, onToggleMinimize]);
+  }, [
+    supportsDocPip,
+    embedUrl,
+    getPipWrapperUrl,
+    displayItem.title,
+    closeFloatingWindow,
+    onToggleMinimize,
+  ]);
 
   // Keep floating PiP window synced when switching playlist tracks
   useEffect(() => {
     const win = pipWindowRef.current;
-    if (!win || win.closed || !embedUrl) return;
+    if (!win || win.closed || video.provider !== "youtube") return;
     win.document.title = displayItem.title || "StudyFlow Player";
     const iframe = win.document.querySelector("iframe");
-    if (iframe && iframe.src !== embedUrl) {
-      iframe.src = embedUrl;
+    if (iframe?.contentWindow) {
+      iframe.contentWindow.postMessage(
+        {
+          type: "STUDYFLOW_PIP_LOAD",
+          v: isPlaylist ? activeTrack?.id || "" : video.id,
+          list: isPlaylist ? video.id : "",
+          title: displayItem.title || "StudyFlow Player",
+        },
+        window.location.origin
+      );
     }
-  }, [embedUrl, displayItem.title]);
+  }, [video.provider, video.id, isPlaylist, activeTrack?.id, displayItem.title]);
 
   // Close floating window when VideoPlayer unmounts
   useEffect(() => {
