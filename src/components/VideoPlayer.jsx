@@ -318,8 +318,10 @@ export default function VideoPlayer({
       setIsFloatingWindow(true);
     } catch {
       setIsFloatingWindow(false);
+      // Fall back to in-app mini player if floating window is blocked
+      onToggleMinimize();
     }
-  }, [supportsDocPip, embedUrl, displayItem.title, closeFloatingWindow]);
+  }, [supportsDocPip, embedUrl, displayItem.title, closeFloatingWindow, onToggleMinimize]);
 
   // Keep floating PiP window synced when switching playlist tracks
   useEffect(() => {
@@ -341,6 +343,17 @@ export default function VideoPlayer({
       pipWindowRef.current = null;
     };
   }, []);
+
+  const handleMiniPlayerClick = async () => {
+    // On desktop Chromium (Chrome/Edge/Brave/Arc), pop directly into a real
+    // always-on-top floating window visible over other tabs and apps.
+    if (supportsDocPip && embedUrl) {
+      await openFloatingWindow();
+      return;
+    }
+    // Fallback for Firefox, Safari, and mobile: in-app draggable mini player.
+    onToggleMinimize();
+  };
 
   const handleClosePlayer = () => {
     closeFloatingWindow();
@@ -540,33 +553,43 @@ export default function VideoPlayer({
           </button>
 
           <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
-            {supportsDocPip && embedUrl && (
-              <button
-                type="button"
-                onClick={openFloatingWindow}
-                className={`inline-flex shrink-0 items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-medium transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)] sm:px-3.5 sm:text-sm ${
-                  isFloatingWindow
-                    ? "border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent)]"
-                    : "border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-primary)] hover:bg-[var(--bg-surface-hover)]"
-                }`}
-                title="Open in always-on-top window visible over other tabs and apps"
-              >
-                <AppWindow className="h-4 w-4 shrink-0" />
-                <span className="hidden sm:inline">
-                  {isFloatingWindow ? "Bring back" : "Float over tabs"}
-                </span>
-              </button>
-            )}
-
             <button
               type="button"
-              onClick={onToggleMinimize}
-              className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 py-1.5 text-xs font-medium text-[var(--text-primary)] transition-colors hover:bg-[var(--bg-surface-hover)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)] sm:px-3.5 sm:text-sm"
-              title="Minimize to in-app floating player"
+              onClick={handleMiniPlayerClick}
+              className={`inline-flex shrink-0 items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-medium transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)] sm:px-3.5 sm:text-sm ${
+                isFloatingWindow
+                  ? "border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent)]"
+                  : "border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-primary)] hover:bg-[var(--bg-surface-hover)]"
+              }`}
+              title={
+                supportsDocPip
+                  ? "Open in always-on-top window visible over other tabs and apps"
+                  : "Minimize to in-app floating player"
+              }
             >
-              <PictureInPicture2 className="h-4 w-4 shrink-0" />
-              <span>Mini player</span>
+              {isFloatingWindow ? (
+                <>
+                  <AppWindow className="h-4 w-4 shrink-0" />
+                  <span>Bring back</span>
+                </>
+              ) : (
+                <>
+                  <PictureInPicture2 className="h-4 w-4 shrink-0" />
+                  <span>Mini player</span>
+                </>
+              )}
             </button>
+
+            {supportsDocPip && !isFloatingWindow && (
+              <button
+                type="button"
+                onClick={onToggleMinimize}
+                className="hidden shrink-0 items-center gap-1.5 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 py-1.5 text-xs font-medium text-[var(--text-secondary)] transition-colors hover:bg-[var(--bg-surface-hover)] hover:text-[var(--text-primary)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)] sm:inline-flex sm:text-sm"
+                title="Keep mini player inside this tab"
+              >
+                <span>In tab</span>
+              </button>
+            )}
           </div>
         </div>
       )}
