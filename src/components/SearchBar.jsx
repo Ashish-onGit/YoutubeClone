@@ -206,7 +206,7 @@ export default function SearchBar({
     <section className="mx-auto w-full max-w-3xl">
       <form onSubmit={handleSubmit} className="flex flex-col gap-2 sm:flex-row">
         <div ref={containerRef} className="relative flex-1">
-          <Search className="pointer-events-none absolute left-4 top-1/2 h-5 w-5 -translate-y-1/2 text-[var(--text-muted)]" />
+          <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--text-muted)] sm:left-4 sm:h-5 sm:w-5" />
           <input
             ref={inputRef}
             type="text"
@@ -221,14 +221,14 @@ export default function SearchBar({
             autoComplete="off"
             placeholder={
               isDisabled
-                ? `${provider?.name || "Selected provider"} search is unavailable`
-                : `Search ${provider?.name || "videos, playlists, or channels"}...`
+                ? `${provider?.name || "Selected provider"} unavailable`
+                : `Search videos, playlists...`
             }
             aria-label="Search videos, playlists, or channels"
             aria-expanded={showDropdown}
             aria-autocomplete="list"
             role="combobox"
-            className="h-12 w-full rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] pl-12 pr-10 text-base text-[var(--text-primary)] placeholder-[var(--text-muted)] shadow-sm backdrop-blur-xl transition-all duration-150 hover:border-[var(--border-strong)] focus:border-[var(--accent)] focus:outline-none focus:ring-3 focus:ring-[var(--accent-soft)] disabled:cursor-not-allowed disabled:opacity-60"
+            className="h-11 w-full rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] pl-11 pr-10 text-sm text-[var(--text-primary)] placeholder-[var(--text-muted)] shadow-sm backdrop-blur-xl transition-all duration-150 hover:border-[var(--border-strong)] focus:border-[var(--accent)] focus:outline-none focus:ring-3 focus:ring-[var(--accent-soft)] disabled:cursor-not-allowed disabled:opacity-60 sm:h-12 sm:pl-12 sm:text-base"
           />
           {value && !isDisabled && (
             <button
@@ -251,7 +251,7 @@ export default function SearchBar({
           {showDropdown && (
             <div
               role="listbox"
-              className="absolute left-0 right-0 top-[calc(100%+6px)] z-30 overflow-hidden rounded-2xl border border-[var(--border-strong)] bg-[var(--bg-surface-solid)]/95 py-1.5 shadow-2xl shadow-purple-950/20 backdrop-blur-2xl"
+              className="absolute left-0 right-0 top-[calc(100%+6px)] z-30 max-h-[55vh] overflow-y-auto overscroll-contain rounded-2xl border border-[var(--border-strong)] bg-[var(--bg-surface-solid)]/95 py-1.5 shadow-2xl shadow-purple-950/20 backdrop-blur-2xl"
             >
               {showingRecent && (
                 <div className="flex items-center justify-between px-4 pb-1 pt-1.5 text-[11px] font-medium uppercase tracking-wide text-[var(--text-muted)]">
@@ -326,7 +326,7 @@ export default function SearchBar({
         <button
           type="submit"
           disabled={isDisabled || !trimmed || isLoading}
-          className="flex h-12 shrink-0 items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-violet-600 to-purple-600 px-6 text-sm font-medium text-white shadow-md shadow-purple-600/25 transition-all duration-150 hover:-translate-y-0.5 hover:from-violet-500 hover:to-purple-500 hover:shadow-lg hover:shadow-purple-600/35 focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--bg-page)] active:translate-y-0 disabled:cursor-not-allowed disabled:opacity-50"
+          className="flex h-11 shrink-0 items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-violet-600 to-purple-600 px-6 text-sm font-medium text-white shadow-md shadow-purple-600/25 transition-all duration-150 hover:-translate-y-0.5 hover:from-violet-500 hover:to-purple-500 hover:shadow-lg hover:shadow-purple-600/35 focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--bg-page)] active:translate-y-0 disabled:cursor-not-allowed disabled:opacity-50 sm:h-12"
         >
           {isLoading ? (
             <>

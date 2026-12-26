@@ -580,32 +580,32 @@ export default function ChannelView({
               <img
                 src={info.bannerUrl}
                 alt={`${info.title} banner`}
-                className="aspect-[6.2/1] max-h-52 min-h-[110px] w-full object-cover"
+                className="aspect-[3.8/1] max-h-52 min-h-[92px] w-full object-cover sm:aspect-[6.2/1] sm:min-h-[110px]"
               />
             </div>
           )}
 
           {/* Channel Identity Header */}
-          <div className="flex flex-col gap-5 sm:flex-row sm:items-center">
+          <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:gap-5">
             {info.thumbnail ? (
               <img
                 src={info.thumbnail}
                 alt={info.title}
-                className="h-24 w-24 shrink-0 rounded-full border border-[var(--border-subtle)] object-cover sm:h-32 sm:w-32 md:h-36 md:w-36"
+                className="h-20 w-20 shrink-0 rounded-full border border-[var(--border-subtle)] object-cover sm:h-32 sm:w-32 md:h-36 md:w-36"
               />
             ) : (
-              <div className="flex h-24 w-24 shrink-0 items-center justify-center rounded-full border border-[var(--border-subtle)] bg-[var(--bg-muted)] text-[var(--text-muted)] sm:h-32 sm:w-32 md:h-36 md:w-36">
-                <UserRound className="h-12 w-12" />
+              <div className="flex h-20 w-20 shrink-0 items-center justify-center rounded-full border border-[var(--border-subtle)] bg-[var(--bg-muted)] text-[var(--text-muted)] sm:h-32 sm:w-32 md:h-36 md:w-36">
+                <UserRound className="h-10 w-10 sm:h-12 sm:w-12" />
               </div>
             )}
 
             <div className="min-w-0 flex-1">
-              <h1 className="text-2xl font-bold tracking-tight text-[var(--text-primary)] sm:text-3xl md:text-4xl">
+              <h1 className="break-words text-xl font-bold tracking-tight text-[var(--text-primary)] sm:text-3xl md:text-4xl">
                 {info.title}
               </h1>
 
               {metaParts.length > 0 && (
-                <p className="mt-1.5 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-sm text-[var(--text-secondary)]">
+                <p className="mt-1.5 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-xs text-[var(--text-secondary)] sm:text-sm">
                   {metaParts.map((part, index) => (
                     <span key={part} className="inline-flex items-center gap-1.5">
                       {index > 0 && <span aria-hidden="true">•</span>}
@@ -616,7 +616,7 @@ export default function ChannelView({
               )}
 
               {info.description && (
-                <div className="mt-2 max-w-2xl text-sm leading-relaxed text-[var(--text-secondary)]">
+                <div className="mt-2 max-w-2xl break-words text-xs leading-relaxed text-[var(--text-secondary)] sm:text-sm">
                   <p className={expandedBio ? "whitespace-pre-line" : "line-clamp-1"}>
                     {info.description}
                   </p>
@@ -703,7 +703,7 @@ export default function ChannelView({
                     onKeyDown={handleSearchKeyDown}
                     placeholder="Search"
                     aria-label={`Search videos in ${info.title}`}
-                    className="w-40 bg-transparent text-sm text-[var(--text-primary)] placeholder-[var(--text-muted)] focus:outline-none sm:w-52"
+                    className="w-32 bg-transparent text-sm text-[var(--text-primary)] placeholder-[var(--text-muted)] focus:outline-none sm:w-52"
                   />
                   <button
                     type="button"

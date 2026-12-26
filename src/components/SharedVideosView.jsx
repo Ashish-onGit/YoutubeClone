@@ -269,7 +269,7 @@ export default function SharedVideosView({
       </div>
 
       {/* Add Video Glass Panel */}
-      <div className="glass-panel rounded-3xl p-5 sm:p-6">
+      <div className="glass-panel rounded-2xl p-4 sm:rounded-3xl sm:p-6">
         <div className="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
           <div>
             <h1 className="flex items-center gap-2 text-xl font-bold tracking-tight text-[var(--text-primary)] sm:text-2xl">
@@ -350,7 +350,7 @@ export default function SharedVideosView({
               ) : (
                 <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
               )}
-              <span>{notification.message}</span>
+              <span className="min-w-0 break-words">{notification.message}</span>
             </div>
             <button
               type="button"
@@ -424,7 +424,7 @@ export default function SharedVideosView({
                   </button>
 
                   <div className="flex flex-1 flex-col p-4">
-                    <h2 className="line-clamp-2 text-sm font-semibold leading-snug text-[var(--text-primary)]">
+                    <h2 className="line-clamp-2 break-words text-sm font-semibold leading-snug text-[var(--text-primary)]">
                       {video.title}
                     </h2>
                     <p className="mt-1 truncate text-xs font-medium text-[var(--text-secondary)]">

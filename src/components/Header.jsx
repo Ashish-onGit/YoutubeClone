@@ -15,17 +15,17 @@ export default function Header({
 
   return (
     <header className="sticky top-0 z-20 border-b border-[var(--border-subtle)] bg-[var(--bg-surface)] backdrop-blur-xl">
-      <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-2 px-4 sm:gap-3 sm:px-6">
+      <div className="mx-auto flex h-14 max-w-7xl items-center justify-between gap-2 px-3 sm:h-16 sm:gap-3 sm:px-6">
         <button
           type="button"
           onClick={onLogoClick}
-          className="group flex shrink-0 items-center gap-2.5 rounded-xl py-1 pr-2 text-left transition-all duration-150 hover:opacity-90 focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]"
+          className="group flex min-w-0 shrink items-center gap-2 rounded-xl py-1 pr-1 text-left transition-all duration-150 hover:opacity-90 focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)] sm:gap-2.5 sm:pr-2"
           aria-label="StudyFlow home"
         >
-          <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-violet-500 to-purple-700 text-white shadow-md shadow-purple-600/25 transition-transform duration-150 group-hover:scale-105">
+          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-violet-500 to-purple-700 text-white shadow-md shadow-purple-600/25 transition-transform duration-150 group-hover:scale-105 sm:h-9 sm:w-9">
             <svg
               viewBox="0 0 24 24"
-              className="h-5 w-5"
+              className="h-4 w-4 sm:h-5 sm:w-5"
               fill="none"
               aria-hidden="true"
             >
@@ -40,8 +40,8 @@ export default function Header({
               />
             </svg>
           </span>
-          <div className="flex flex-col leading-none">
-            <span className="text-lg font-semibold tracking-tight text-[var(--text-primary)]">
+          <div className="flex min-w-0 flex-col leading-none">
+            <span className="truncate text-base font-semibold tracking-tight text-[var(--text-primary)] sm:text-lg">
               StudyFlow
             </span>
             <span className="hidden text-[10px] font-medium tracking-wide text-[var(--text-muted)] sm:block">
@@ -50,12 +50,14 @@ export default function Header({
           </div>
         </button>
 
-        <div className="flex items-center gap-2 sm:gap-2.5">
+        <div className="flex shrink-0 items-center gap-1.5 sm:gap-2.5">
           <button
             type="button"
             onClick={() => onSelectView(isSharedActive ? "home" : "shared")}
             aria-current={isSharedActive ? "page" : undefined}
-            className={`inline-flex h-9 shrink-0 items-center gap-1.5 rounded-xl border px-3 text-xs font-medium backdrop-blur-md transition-all duration-150 focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)] sm:px-3.5 sm:text-sm ${
+            aria-label="Shared Videos"
+            title="Shared Videos"
+            className={`inline-flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-xl border px-2.5 text-xs font-medium backdrop-blur-md transition-all duration-150 focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)] sm:px-3.5 sm:text-sm ${
               isSharedActive
                 ? "border-[var(--accent)] bg-[var(--accent)] text-white shadow-md shadow-purple-600/25"
                 : "border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-primary)] hover:border-[var(--border-strong)] hover:bg-[var(--bg-surface-hover)]"
@@ -63,7 +65,6 @@ export default function Header({
           >
             <Inbox className="h-4 w-4 shrink-0" />
             <span className="hidden sm:inline">Shared Videos</span>
-            <span className="sm:hidden">Shared</span>
           </button>
 
           <ProviderSelector

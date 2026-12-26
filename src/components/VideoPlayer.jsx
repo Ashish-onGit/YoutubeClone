@@ -20,10 +20,15 @@ import { fetchPlaylistDetails } from "../services/api.js";
 import { formatCount, formatRelativeTime } from "../utils/format.js";
 
 const MINI_HEADER_HEIGHT = 36;
-const MINI_MIN_WIDTH = 240;
+const MINI_MIN_WIDTH = 220;
 const MINI_MAX_WIDTH = 760;
 const MINI_DEFAULT_WIDTH = 360;
 const VIEWPORT_MARGIN = 12;
+
+const getInitialMiniWidth = () => {
+  if (typeof window === "undefined") return MINI_DEFAULT_WIDTH;
+  return clampWidth(window.innerWidth < 640 ? 260 : MINI_DEFAULT_WIDTH);
+};
 
 const getExternalUrl = (item) => {
   if (item.provider !== "youtube") return null;
@@ -81,9 +86,9 @@ export default function VideoPlayer({
   const [activeIndex, setActiveIndex] = useState(0);
 
   // Floating mini-player size & position
-  const [miniWidth, setMiniWidth] = useState(() => clampWidth(MINI_DEFAULT_WIDTH));
+  const [miniWidth, setMiniWidth] = useState(getInitialMiniWidth);
   const [miniPos, setMiniPos] = useState(() =>
-    getDefaultPosition(clampWidth(MINI_DEFAULT_WIDTH))
+    getDefaultPosition(getInitialMiniWidth())
   );
   const [interaction, setInteraction] = useState(null); // null | "drag" | "resize-br" | "resize-tl"
 
@@ -325,9 +330,9 @@ export default function VideoPlayer({
       </div>
 
       <div
-        className={`overflow-y-auto p-2 ${
+        className={`overscroll-contain overflow-y-auto p-2 ${
           isQueueExpanded
-            ? "max-h-[340px] lg:max-h-[560px]"
+            ? "max-h-[300px] sm:max-h-[360px] lg:max-h-[560px]"
             : "hidden lg:block lg:max-h-[560px]"
         }`}
       >
@@ -373,7 +378,7 @@ export default function VideoPlayer({
                       )}
                     </span>
 
-                    <div className="relative aspect-video w-24 shrink-0 overflow-hidden rounded-lg bg-[var(--bg-muted)]">
+                    <div className="relative aspect-video w-20 shrink-0 overflow-hidden rounded-lg bg-[var(--bg-muted)] sm:w-24">
                       {item.thumbnail ? (
                         <img
                           src={item.thumbnail}
@@ -441,23 +446,23 @@ export default function VideoPlayer({
     >
       {/* Full Player Toolbar */}
       {!isMinimized && (
-        <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+        <div className="mb-3 flex items-center justify-between gap-2 sm:mb-4">
           <button
             type="button"
             onClick={onClose}
-            className="inline-flex items-center gap-2 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3.5 py-1.5 text-sm font-medium text-[var(--text-primary)] transition-colors hover:bg-[var(--bg-surface-hover)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]"
+            className="inline-flex min-w-0 max-w-[62%] items-center gap-1.5 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 py-1.5 text-xs font-medium text-[var(--text-primary)] transition-colors hover:bg-[var(--bg-surface-hover)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)] sm:max-w-none sm:gap-2 sm:px-3.5 sm:text-sm"
           >
-            <ArrowLeft className="h-4 w-4" />
-            <span>{backLabel}</span>
+            <ArrowLeft className="h-4 w-4 shrink-0" />
+            <span className="truncate">{backLabel}</span>
           </button>
 
           <button
             type="button"
             onClick={onToggleMinimize}
-            className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3.5 py-1.5 text-sm font-medium text-[var(--text-primary)] transition-colors hover:bg-[var(--bg-surface-hover)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]"
+            className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 py-1.5 text-xs font-medium text-[var(--text-primary)] transition-colors hover:bg-[var(--bg-surface-hover)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)] sm:px-3.5 sm:text-sm"
             title="Minimize to floating player"
           >
-            <PictureInPicture2 className="h-4 w-4" />
+            <PictureInPicture2 className="h-4 w-4 shrink-0" />
             <span>Mini player</span>
           </button>
         </div>
@@ -553,7 +558,7 @@ export default function VideoPlayer({
           {!isMinimized && isPlaylist && renderPlaylistPanel("mt-4 lg:hidden")}
 
           {!isMinimized && (
-            <div className="glass-panel mt-4 rounded-2xl p-5">
+            <div className="glass-panel mt-4 rounded-2xl p-4 sm:p-5">
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div className="min-w-0 flex-1">
                   {isPlaylist && (
@@ -562,7 +567,7 @@ export default function VideoPlayer({
                       <span>Playlist</span>
                     </span>
                   )}
-                  <h1 className="text-lg font-semibold leading-snug text-[var(--text-primary)] sm:text-xl">
+                  <h1 className="break-words text-base font-semibold leading-snug text-[var(--text-primary)] sm:text-xl">
                     {displayItem.title}
                   </h1>
                   <p className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-sm text-[var(--text-secondary)]">
@@ -598,7 +603,7 @@ export default function VideoPlayer({
               </div>
 
               {displayItem.description && (
-                <p className="mt-3 whitespace-pre-line border-t border-[var(--border-subtle)] pt-3 text-sm leading-relaxed text-[var(--text-secondary)]">
+                <p className="mt-3 whitespace-pre-line break-words border-t border-[var(--border-subtle)] pt-3 text-xs leading-relaxed text-[var(--text-secondary)] sm:text-sm">
                   {displayItem.description}
                 </p>
               )}

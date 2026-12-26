@@ -14,7 +14,7 @@ export default function ProviderSelector({
         id="provider-select"
         value={selectedProvider}
         onChange={(event) => onSelect(event.target.value)}
-        className="h-9 cursor-pointer appearance-none rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] pl-3 pr-8 text-sm font-medium text-[var(--text-primary)] backdrop-blur-md transition-all duration-150 hover:border-[var(--border-strong)] hover:bg-[var(--bg-surface-hover)] focus:border-[var(--accent)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]"
+        className="h-9 max-w-[116px] cursor-pointer appearance-none truncate rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] pl-2.5 pr-7 text-xs font-medium text-[var(--text-primary)] backdrop-blur-md transition-all duration-150 hover:border-[var(--border-strong)] hover:bg-[var(--bg-surface-hover)] focus:border-[var(--accent)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)] sm:max-w-none sm:pl-3 sm:pr-8 sm:text-sm"
       >
         {providers.map((provider) => (
           <option key={provider.id} value={provider.id}>
@@ -24,7 +24,7 @@ export default function ProviderSelector({
           </option>
         ))}
       </select>
-      <ChevronDown className="pointer-events-none absolute right-2.5 h-4 w-4 text-[var(--text-secondary)]" />
+      <ChevronDown className="pointer-events-none absolute right-2 h-3.5 w-3.5 text-[var(--text-secondary)] sm:right-2.5 sm:h-4 sm:w-4" />
     </div>
   );
 }

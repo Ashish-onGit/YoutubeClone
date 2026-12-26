@@ -66,7 +66,7 @@ export default function VideoCard({ video, onSelect }) {
       </div>
 
       <div className="flex flex-1 flex-col gap-1.5 p-3.5">
-        <h3 className="line-clamp-2 text-sm font-semibold leading-snug text-[var(--text-primary)]">
+        <h3 className="line-clamp-2 break-words text-sm font-semibold leading-snug text-[var(--text-primary)]">
           {video.title}
         </h3>
         {!isChannel && (
@@ -75,7 +75,7 @@ export default function VideoCard({ video, onSelect }) {
           </p>
         )}
         {video.description && (
-          <p className="mt-0.5 line-clamp-2 text-xs leading-relaxed text-[var(--text-muted)]">
+          <p className="mt-0.5 line-clamp-2 break-words text-xs leading-relaxed text-[var(--text-muted)]">
             {video.description}
           </p>
         )}
