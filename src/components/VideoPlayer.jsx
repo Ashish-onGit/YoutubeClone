@@ -250,13 +250,17 @@ export default function VideoPlayer({
 
   const getEmbedUrl = () => {
     if (video.provider !== "youtube") return null;
+    const originParam =
+      typeof window !== "undefined" && window.location.origin
+        ? `&origin=${encodeURIComponent(window.location.origin)}`
+        : "";
     if (isPlaylist) {
       if (activeTrack) {
-        return `https://www.youtube.com/embed/${encodeURIComponent(activeTrack.id)}?list=${encodeURIComponent(video.id)}&autoplay=1&rel=0`;
+        return `https://www.youtube.com/embed/${encodeURIComponent(activeTrack.id)}?list=${encodeURIComponent(video.id)}&autoplay=1&rel=0${originParam}`;
       }
-      return `https://www.youtube.com/embed/videoseries?list=${encodeURIComponent(video.id)}&autoplay=1&rel=0`;
+      return `https://www.youtube.com/embed/videoseries?list=${encodeURIComponent(video.id)}&autoplay=1&rel=0${originParam}`;
     }
-    return `https://www.youtube.com/embed/${encodeURIComponent(video.id)}?autoplay=1&rel=0`;
+    return `https://www.youtube.com/embed/${encodeURIComponent(video.id)}?autoplay=1&rel=0${originParam}`;
   };
 
   const embedUrl = getEmbedUrl();
@@ -294,20 +298,29 @@ export default function VideoPlayer({
       });
 
       pipWin.document.title = displayItem.title || "StudyFlow Player";
+
+      // Ensure YouTube receives a valid referrer header inside the PiP document
+      const referrerMeta = pipWin.document.createElement("meta");
+      referrerMeta.name = "referrer";
+      referrerMeta.content = "strict-origin-when-cross-origin";
+      pipWin.document.head.appendChild(referrerMeta);
+
       pipWin.document.documentElement.style.cssText =
         "margin:0;padding:0;background:#000;overflow:hidden;height:100%;width:100%;";
       pipWin.document.body.style.cssText =
         "margin:0;padding:0;background:#000;overflow:hidden;height:100%;width:100%;";
 
       const iframe = pipWin.document.createElement("iframe");
-      iframe.src = embedUrl;
       iframe.title = displayItem.title || "Video player";
       iframe.allow =
         "accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share";
+      // Set referrerPolicy attribute BEFORE assigning src to avoid YouTube Error 153
+      iframe.setAttribute("referrerpolicy", "strict-origin-when-cross-origin");
       iframe.referrerPolicy = "strict-origin-when-cross-origin";
       iframe.allowFullscreen = true;
       iframe.style.cssText = "border:0;width:100%;height:100%;display:block;";
       pipWin.document.body.appendChild(iframe);
+      iframe.src = embedUrl;
 
       pipWin.addEventListener("pagehide", () => {
         pipWindowRef.current = null;
