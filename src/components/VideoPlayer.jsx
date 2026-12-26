@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   AlertCircle,
+  AppWindow,
   ArrowLeft,
   ChevronDown,
   ChevronLeft,
@@ -91,8 +92,13 @@ export default function VideoPlayer({
     getDefaultPosition(getInitialMiniWidth())
   );
   const [interaction, setInteraction] = useState(null); // null | "drag" | "resize-br" | "resize-tl"
+  const [isFloatingWindow, setIsFloatingWindow] = useState(false);
 
   const dragStateRef = useRef(null);
+  const pipWindowRef = useRef(null);
+
+  const supportsDocPip =
+    typeof window !== "undefined" && "documentPictureInPicture" in window;
 
   useEffect(() => {
     setActiveIndex(0);
@@ -263,6 +269,83 @@ export default function VideoPlayer({
     playlistData?.playlist?.channelName || video.channelName;
   const totalPlaylistCount =
     playlistData?.playlist?.itemCount || queue.length || null;
+
+  const closeFloatingWindow = useCallback(() => {
+    const win = pipWindowRef.current;
+    pipWindowRef.current = null;
+    if (win && !win.closed) {
+      win.close();
+    }
+    setIsFloatingWindow(false);
+  }, []);
+
+  const openFloatingWindow = useCallback(async () => {
+    if (!supportsDocPip || !embedUrl) return;
+
+    if (pipWindowRef.current && !pipWindowRef.current.closed) {
+      closeFloatingWindow();
+      return;
+    }
+
+    try {
+      const pipWin = await window.documentPictureInPicture.requestWindow({
+        width: 420,
+        height: 236,
+      });
+
+      pipWin.document.title = displayItem.title || "StudyFlow Player";
+      pipWin.document.documentElement.style.cssText =
+        "margin:0;padding:0;background:#000;overflow:hidden;height:100%;width:100%;";
+      pipWin.document.body.style.cssText =
+        "margin:0;padding:0;background:#000;overflow:hidden;height:100%;width:100%;";
+
+      const iframe = pipWin.document.createElement("iframe");
+      iframe.src = embedUrl;
+      iframe.title = displayItem.title || "Video player";
+      iframe.allow =
+        "accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share";
+      iframe.referrerPolicy = "strict-origin-when-cross-origin";
+      iframe.allowFullscreen = true;
+      iframe.style.cssText = "border:0;width:100%;height:100%;display:block;";
+      pipWin.document.body.appendChild(iframe);
+
+      pipWin.addEventListener("pagehide", () => {
+        pipWindowRef.current = null;
+        setIsFloatingWindow(false);
+      });
+
+      pipWindowRef.current = pipWin;
+      setIsFloatingWindow(true);
+    } catch {
+      setIsFloatingWindow(false);
+    }
+  }, [supportsDocPip, embedUrl, displayItem.title, closeFloatingWindow]);
+
+  // Keep floating PiP window synced when switching playlist tracks
+  useEffect(() => {
+    const win = pipWindowRef.current;
+    if (!win || win.closed || !embedUrl) return;
+    win.document.title = displayItem.title || "StudyFlow Player";
+    const iframe = win.document.querySelector("iframe");
+    if (iframe && iframe.src !== embedUrl) {
+      iframe.src = embedUrl;
+    }
+  }, [embedUrl, displayItem.title]);
+
+  // Close floating window when VideoPlayer unmounts
+  useEffect(() => {
+    return () => {
+      if (pipWindowRef.current && !pipWindowRef.current.closed) {
+        pipWindowRef.current.close();
+      }
+      pipWindowRef.current = null;
+    };
+  }, []);
+
+  const handleClosePlayer = () => {
+    closeFloatingWindow();
+    onClose();
+  };
 
   const renderPlaylistPanel = (extraClass = "") => (
     <aside
@@ -449,22 +532,42 @@ export default function VideoPlayer({
         <div className="mb-3 flex items-center justify-between gap-2 sm:mb-4">
           <button
             type="button"
-            onClick={onClose}
-            className="inline-flex min-w-0 max-w-[62%] items-center gap-1.5 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 py-1.5 text-xs font-medium text-[var(--text-primary)] transition-colors hover:bg-[var(--bg-surface-hover)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)] sm:max-w-none sm:gap-2 sm:px-3.5 sm:text-sm"
+            onClick={handleClosePlayer}
+            className="inline-flex min-w-0 max-w-[55%] items-center gap-1.5 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 py-1.5 text-xs font-medium text-[var(--text-primary)] transition-colors hover:bg-[var(--bg-surface-hover)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)] sm:max-w-none sm:gap-2 sm:px-3.5 sm:text-sm"
           >
             <ArrowLeft className="h-4 w-4 shrink-0" />
             <span className="truncate">{backLabel}</span>
           </button>
 
-          <button
-            type="button"
-            onClick={onToggleMinimize}
-            className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 py-1.5 text-xs font-medium text-[var(--text-primary)] transition-colors hover:bg-[var(--bg-surface-hover)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)] sm:px-3.5 sm:text-sm"
-            title="Minimize to floating player"
-          >
-            <PictureInPicture2 className="h-4 w-4 shrink-0" />
-            <span>Mini player</span>
-          </button>
+          <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
+            {supportsDocPip && embedUrl && (
+              <button
+                type="button"
+                onClick={openFloatingWindow}
+                className={`inline-flex shrink-0 items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-medium transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)] sm:px-3.5 sm:text-sm ${
+                  isFloatingWindow
+                    ? "border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent)]"
+                    : "border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-primary)] hover:bg-[var(--bg-surface-hover)]"
+                }`}
+                title="Open in always-on-top window visible over other tabs and apps"
+              >
+                <AppWindow className="h-4 w-4 shrink-0" />
+                <span className="hidden sm:inline">
+                  {isFloatingWindow ? "Bring back" : "Float over tabs"}
+                </span>
+              </button>
+            )}
+
+            <button
+              type="button"
+              onClick={onToggleMinimize}
+              className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 py-1.5 text-xs font-medium text-[var(--text-primary)] transition-colors hover:bg-[var(--bg-surface-hover)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)] sm:px-3.5 sm:text-sm"
+              title="Minimize to in-app floating player"
+            >
+              <PictureInPicture2 className="h-4 w-4 shrink-0" />
+              <span>Mini player</span>
+            </button>
+          </div>
         </div>
       )}
 
@@ -486,6 +589,17 @@ export default function VideoPlayer({
             className="flex shrink-0 items-center gap-1"
             onPointerDown={(event) => event.stopPropagation()}
           >
+            {supportsDocPip && embedUrl && (
+              <button
+                type="button"
+                onClick={openFloatingWindow}
+                className="flex h-6 w-6 items-center justify-center rounded-md text-[var(--text-secondary)] transition-colors hover:bg-[var(--bg-surface-hover)] hover:text-[var(--accent)]"
+                aria-label="Float over other tabs"
+                title="Float over other tabs & apps"
+              >
+                <AppWindow className="h-3.5 w-3.5" />
+              </button>
+            )}
             <button
               type="button"
               onClick={onToggleMinimize}
@@ -497,7 +611,7 @@ export default function VideoPlayer({
             </button>
             <button
               type="button"
-              onClick={onClose}
+              onClick={handleClosePlayer}
               className="flex h-6 w-6 items-center justify-center rounded-md text-[var(--text-secondary)] transition-colors hover:bg-[var(--bg-surface-hover)] hover:text-[var(--text-primary)]"
               aria-label="Close player"
               title="Close player"
@@ -525,7 +639,21 @@ export default function VideoPlayer({
             }
           >
             <div className="relative aspect-video w-full">
-              {embedUrl ? (
+              {isFloatingWindow ? (
+                <div className="flex h-full w-full flex-col items-center justify-center gap-2.5 bg-[var(--bg-surface-solid)] px-4 text-center">
+                  <AppWindow className="h-7 w-7 text-[var(--accent)]" />
+                  <p className="text-xs font-medium text-[var(--text-primary)] sm:text-sm">
+                    Playing in floating window
+                  </p>
+                  <button
+                    type="button"
+                    onClick={closeFloatingWindow}
+                    className="rounded-full bg-[var(--accent)] px-3.5 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-[var(--accent-hover)]"
+                  >
+                    Bring back here
+                  </button>
+                </div>
+              ) : embedUrl ? (
                 <iframe
                   key={embedUrl}
                   src={embedUrl}

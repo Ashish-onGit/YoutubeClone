@@ -67,11 +67,13 @@ export default function Header({
             <span className="hidden sm:inline">Shared Videos</span>
           </button>
 
-          <ProviderSelector
-            providers={providers}
-            selectedProvider={selectedProvider}
-            onSelect={onSelectProvider}
-          />
+          {providers.length > 1 && (
+            <ProviderSelector
+              providers={providers}
+              selectedProvider={selectedProvider}
+              onSelect={onSelectProvider}
+            />
+          )}
 
           <button
             type="button"
