@@ -1,4 +1,4 @@
-import { Moon, Sun } from "lucide-react";
+import { Inbox, Moon, Sun } from "lucide-react";
 import ProviderSelector from "./ProviderSelector.jsx";
 
 export default function Header({
@@ -8,10 +8,14 @@ export default function Header({
   theme,
   onToggleTheme,
   onLogoClick,
+  activeView,
+  onSelectView,
 }) {
+  const isSharedActive = activeView === "shared";
+
   return (
     <header className="sticky top-0 z-20 border-b border-[var(--border-subtle)] bg-[var(--bg-surface)] backdrop-blur-xl">
-      <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-3 px-4 sm:px-6">
+      <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-2 px-4 sm:gap-3 sm:px-6">
         <button
           type="button"
           onClick={onLogoClick}
@@ -46,7 +50,22 @@ export default function Header({
           </div>
         </button>
 
-        <div className="flex items-center gap-2 sm:gap-3">
+        <div className="flex items-center gap-2 sm:gap-2.5">
+          <button
+            type="button"
+            onClick={() => onSelectView(isSharedActive ? "home" : "shared")}
+            aria-current={isSharedActive ? "page" : undefined}
+            className={`inline-flex h-9 shrink-0 items-center gap-1.5 rounded-xl border px-3 text-xs font-medium backdrop-blur-md transition-all duration-150 focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)] sm:px-3.5 sm:text-sm ${
+              isSharedActive
+                ? "border-[var(--accent)] bg-[var(--accent)] text-white shadow-md shadow-purple-600/25"
+                : "border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-primary)] hover:border-[var(--border-strong)] hover:bg-[var(--bg-surface-hover)]"
+            }`}
+          >
+            <Inbox className="h-4 w-4 shrink-0" />
+            <span className="hidden sm:inline">Shared Videos</span>
+            <span className="sm:hidden">Shared</span>
+          </button>
+
           <ProviderSelector
             providers={providers}
             selectedProvider={selectedProvider}

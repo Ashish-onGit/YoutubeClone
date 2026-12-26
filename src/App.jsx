@@ -7,6 +7,7 @@ import VideoPlayer from "./components/VideoPlayer.jsx";
 import ChannelView from "./components/ChannelView.jsx";
 import LearningDashboard from "./components/LearningDashboard.jsx";
 import LoadMoreButton from "./components/LoadMoreButton.jsx";
+import SharedVideosView from "./components/SharedVideosView.jsx";
 import StatePanel from "./components/StatePanel.jsx";
 import {
   fetchChannelDetails,
@@ -69,6 +70,9 @@ function LoadingGrid() {
 
 export default function App() {
   const [theme, setTheme] = useState(getInitialTheme);
+  const [activeView, setActiveView] = useState("home"); // home | shared
+  const [pendingSharedUrl, setPendingSharedUrl] = useState("");
+  const [pendingShareError, setPendingShareError] = useState(false);
   const [providers, setProviders] = useState(DEFAULT_PROVIDERS);
   const [selectedProviderId, setSelectedProviderId] = useState("youtube");
   const [searchInput, setSearchInput] = useState("");
@@ -112,6 +116,30 @@ export default function App() {
       // Ignore storage write errors (e.g., restricted browser mode)
     }
   }, [theme]);
+
+  // Handle incoming PWA Share Target redirect (/?view=shared&sharedUrl=...)
+  useEffect(() => {
+    try {
+      const params = new URLSearchParams(window.location.search);
+      const viewParam = params.get("view");
+      const sharedUrlParam = params.get("sharedUrl");
+      const shareErrorParam = params.get("shareError");
+
+      if (viewParam === "shared" || sharedUrlParam || shareErrorParam) {
+        setActiveView("shared");
+        if (sharedUrlParam) {
+          setPendingSharedUrl(sharedUrlParam);
+        }
+        if (shareErrorParam) {
+          setPendingShareError(true);
+        }
+        // Clean URL without losing state
+        window.history.replaceState({}, document.title, "/");
+      }
+    } catch {
+      // Ignore URL parsing errors
+    }
+  }, []);
 
   // Fetch live provider availability from backend on mount
   useEffect(() => {
@@ -332,9 +360,29 @@ export default function App() {
   const handleLogoClick = () => {
     if (selectedVideo && !isPlayerMinimized) {
       setIsPlayerMinimized(true);
+    }
+    if (activeView === "shared") {
+      setActiveView("home");
     } else if (selectedChannel) {
       resetChannelView();
     }
+  };
+
+  const handleSelectView = (nextView) => {
+    if (selectedVideo && !isPlayerMinimized) {
+      setIsPlayerMinimized(true);
+    }
+    setActiveView(nextView);
+  };
+
+  const handleClearPendingShare = () => {
+    setPendingSharedUrl("");
+    setPendingShareError(false);
+  };
+
+  const handleOpenSharedVideo = (video) => {
+    setSelectedVideo(video);
+    setIsPlayerMinimized(false);
   };
 
   const handlePickTopic = (topicQuery, topicType = "all") => {
@@ -465,24 +513,38 @@ export default function App() {
         theme={theme}
         onToggleTheme={handleToggleTheme}
         onLogoClick={handleLogoClick}
+        activeView={activeView}
+        onSelectView={handleSelectView}
       />
 
       <main className="mx-auto max-w-7xl px-4 py-6 sm:px-6 sm:py-8">
         {/* Keep browse state alive (hidden while full player is open) */}
         <div className={isFullPlayer ? "hidden" : ""}>
-          {!selectedChannel && (
-            <SearchBar
-              value={searchInput}
-              onChange={setSearchInput}
-              onSubmit={handleSearch}
-              isLoading={status === "loading"}
-              provider={activeProvider}
-              searchType={searchType}
-              onChangeSearchType={handleChangeSearchType}
+          {activeView === "shared" ? (
+            <SharedVideosView
+              onBack={() => setActiveView("home")}
+              onOpenVideo={handleOpenSharedVideo}
+              pendingSharedUrl={pendingSharedUrl}
+              pendingShareError={pendingShareError}
+              onClearPendingShare={handleClearPendingShare}
             />
-          )}
+          ) : (
+            <>
+              {!selectedChannel && (
+                <SearchBar
+                  value={searchInput}
+                  onChange={setSearchInput}
+                  onSubmit={handleSearch}
+                  isLoading={status === "loading"}
+                  provider={activeProvider}
+                  searchType={searchType}
+                  onChangeSearchType={handleChangeSearchType}
+                />
+              )}
 
-          {renderBrowseContent()}
+              {renderBrowseContent()}
+            </>
+          )}
         </div>
 
         {/* Single persistent VideoPlayer so minimize/expand never reloads iframe */}
@@ -493,9 +555,11 @@ export default function App() {
             onToggleMinimize={() => setIsPlayerMinimized((prev) => !prev)}
             onClose={handleClosePlayer}
             backLabel={
-              selectedChannel
-                ? `Back to ${selectedChannel.title}`
-                : "Back to results"
+              activeView === "shared"
+                ? "Back to Shared Videos"
+                : selectedChannel
+                  ? `Back to ${selectedChannel.title}`
+                  : "Back to results"
             }
           />
         )}

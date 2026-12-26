@@ -310,3 +310,96 @@ export async function fetchPlaylistDetails({ provider, playlistId, signal }) {
     videos: Array.isArray(data.videos) ? data.videos : [],
   };
 }
+
+export async function fetchSharedVideos({ page = 1, limit = 24, signal } = {}) {
+  const params = new URLSearchParams({
+    page: String(page),
+    limit: String(limit),
+  });
+
+  let response;
+  try {
+    response = await fetch(`${API_BASE_URL}/shared-videos?${params.toString()}`, {
+      signal,
+    });
+  } catch (error) {
+    if (error.name === "AbortError") throw error;
+    throw new ApiError(
+      "Unable to reach the StudyFlow server to load shared videos.",
+      { code: "NETWORK_ERROR" }
+    );
+  }
+
+  const data = await response.json().catch(() => null);
+  if (!response.ok || !data?.success) {
+    throw new ApiError(data?.error || "Failed to load shared videos.", {
+      status: response.status,
+      code: data?.code || "SHARED_VIDEOS_LOAD_FAILED",
+    });
+  }
+
+  return {
+    videos: Array.isArray(data.videos) ? data.videos : [],
+    total: data.total ?? 0,
+    page: data.page ?? page,
+    totalPages: data.totalPages ?? 1,
+    hasMore: Boolean(data.hasMore),
+  };
+}
+
+export async function addSharedVideo({ url }) {
+  let response;
+  try {
+    response = await fetch(`${API_BASE_URL}/shared-videos`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ url }),
+    });
+  } catch {
+    throw new ApiError(
+      "Unable to reach the StudyFlow server to save this video.",
+      { code: "NETWORK_ERROR" }
+    );
+  }
+
+  const data = await response.json().catch(() => null);
+  if (!response.ok || !data?.success) {
+    throw new ApiError(data?.error || "Failed to save shared video.", {
+      status: response.status,
+      code: data?.code || "SHARED_VIDEO_SAVE_FAILED",
+    });
+  }
+
+  return {
+    video: data.video,
+    message: data.message || "Video saved to Shared Videos.",
+  };
+}
+
+export async function deleteSharedVideo({ id }) {
+  let response;
+  try {
+    response = await fetch(
+      `${API_BASE_URL}/shared-videos/${encodeURIComponent(id)}`,
+      { method: "DELETE" }
+    );
+  } catch {
+    throw new ApiError(
+      "Unable to reach the StudyFlow server to delete this video.",
+      { code: "NETWORK_ERROR" }
+    );
+  }
+
+  const data = await response.json().catch(() => null);
+  if (!response.ok || !data?.success) {
+    throw new ApiError(data?.error || "Failed to delete shared video.", {
+      status: response.status,
+      code: data?.code || "SHARED_VIDEO_DELETE_FAILED",
+    });
+  }
+
+  return {
+    id: data.id,
+    message: data.message || "Shared video deleted.",
+  };
+}
